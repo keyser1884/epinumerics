@@ -40,7 +40,7 @@ footer { max-width: 42rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1
   .layout { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-top: 1.5rem; }
   #menu { display: none; } #picker { display: grid; gap: 0.3rem; font-weight: 600; } select { width: 100%; }
   .out { font-size: 0.95rem; } .out thead th { font-size: 0.85rem; } .out th, .out td { padding-inline: 0.25rem; }
-  .entry { font-size: 0.95rem; } .entry th, .entry td { padding: 0.5rem 0.3rem; } .entry tbody th { white-space: nowrap; } .entry th:first-child { padding-left: 0.6rem; }
-  .entry input { width: clamp(3.1rem, 14.5vw, 7.5rem); padding-inline: 0.35rem; }
+  .entry { font-size: 0.95rem; } .entry th, .entry td { padding: 0.5rem 0.25rem; } .entry thead th { font-size: 0.85rem; } .entry tbody th { white-space: nowrap; } .entry th:first-child { padding-left: 0.6rem; }
+  .entry input { width: clamp(2.7rem, 12.5vw, 7.5rem); padding-inline: 0.35rem; }
   .fields { width: 100%; } .fields label { gap: 1rem; } .box { width: 8rem; }
 }

@@ -16,14 +16,6 @@ def add(method, args, **expect): out.append(dict(method=method, args=args, expec
 def test(x, df): return [x, df, stats.chi2.sf(x, df)]
 def loglim(v, se): return [v, v * math.exp(-Z * se), v * math.exp(Z * se)] if v and math.isfinite(v) else [v, None, None]
 
-# --- distributions
-for x, df in product([1e-6, .5, 3.84, 30, 200, 1400], [1, 2, 7, 60, 1500]): add('chi2', [x, df], p=stats.chi2.sf(x, df))
-for t, df in product([-3, 0, .1, 1.96, 12, 400], [1, 2.7, 30, 5000]): add('t', [t, df], p=stats.t.sf(t, df))
-for f, a, b in product([.01, 1, 4.2, 60], [1, 3, 40], [2, 25, 20000]): add('f', [f, a, b], p=stats.f.sf(f, a, b))
-for z in [-9, -1, 0, .3, 1.96, 8, 30]: add('normal', [z], p=stats.norm.sf(z))
-for p in [1e-12, .001, .025, .3, .5, .9]: add('normalQuantile', [p], z=stats.norm.isf(p))
-for p, df in product([1e-6, .05, .8], [1, 3.4, 60, 4000]): add('tQuantile', [p, df], t=stats.t.isf(p / 2, df))
-
 # --- binomial, Poisson, proportions
 def tails(d, x):
     lo, hi = d.cdf(x), d.sf(x - 1); return dict(p=[d.cdf(x - 1), lo, d.pmf(x), hi, d.sf(x), min(1, 2 * min(lo, hi))])

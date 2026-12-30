@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "epinumerics"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Epidemiological statistics reworked from Epi Info 7. Not a CDC product."
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10"]
 keywords = ["epidemiology", "statistics", "public health", "Epi Info", "StatCalc"]
@@ -18,8 +18,15 @@ classifiers = ["Development Status :: 3 - Alpha", "Intended Audience :: Healthca
 pandas = ["pandas>=1.5"]
 test = ["pytest>=8", "pandas>=1.5"]
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+[project.urls]
+Source = "https://github.com/keyser1884/epinumerics"
+"Differences from Epi Info" = "https://github.com/keyser1884/epinumerics/blob/main/DIFFERENCES.md"
+
+[tool.hatch.version]
+path = "src/epinumerics/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "examples"]
+include = ["src", "examples", "DIFFERENCES.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,4 +1,4 @@
-"""Checks the library against ../conformance, which holds inputs and independently calculated answers. The C# version uses the same files."""
+"""Checks the library against conformance/, which holds inputs and independently calculated answers."""
 import csv
 import datetime
 import json
@@ -11,7 +11,7 @@ import pytest
 import epinumerics as epi
 from epinumerics import growth, sample_size
 
-DATA = Path(__file__).parents[2] / "conformance"
+DATA = Path(__file__).parents[1] / "conformance"
 CASES, CDC = ([json.loads(line) for line in (DATA / f).read_text(encoding="utf-8").splitlines()] for f in ("cases.jsonl", "cdc.jsonl"))
 FITTED = {"compareMeans", "linear", "pearson", "spearman", "logistic", "logBinomial", "matched", "cox", "survival"}
 
@@ -92,9 +92,6 @@ RUN = {
     "matched": lambda y, s, x: ratio_model(epi.matched(y, terms(x), s)), "cox": lambda t, e, x, s, start, ties: ratio_model(epi.cox(t, e, terms(x), strata=s, start=start, ties=ties)),
     "survival": survival, "pearson": lambda x, y: (lambda r: dict(r=r.r, p=r.t.p_value))(epi.pearson(x, y)), "spearman": lambda x, y: (lambda r: dict(r=r.r, p=r.t.p_value))(epi.spearman(x, y)),
 }
-# The C# version has its own distribution functions to check. This one uses SciPy's, which is also where these answers came from.
-NOT_IN_PYTHON = {"chi2", "t", "f", "normal", "normalQuantile", "tQuantile"}
-
 
 def differences(got, want, tol, slack, at):
     if isinstance(want, list):
@@ -121,11 +118,11 @@ def check(cases, tolerance):
 
 
 def test_every_method_is_covered():
-    assert {c["method"] for c in CASES} == set(RUN) - {"twoByTwo"} | NOT_IN_PYTHON
+    assert {c["method"] for c in CASES} == set(RUN) - {"twoByTwo"}
 
 
 @pytest.mark.filterwarnings("ignore:.*only one cluster")
-@pytest.mark.parametrize("method", sorted({c["method"] for c in CASES} - NOT_IN_PYTHON))
+@pytest.mark.parametrize("method", sorted({c["method"] for c in CASES}))
 def test_matches_independent_answers(method):
     # The survey answers come from numerical differentiation, so they are only good to about 7 figures
     check([c for c in CASES if c["method"] == method], lambda c: (1e-7 if method == "survey" else 1e-8, 1e-9 if method in FITTED else 0))

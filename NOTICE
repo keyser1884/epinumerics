@@ -1,0 +1,6 @@
+EpiNumerics
+
+Based on Epi Info Community Edition by the US Centers for Disease Control and
+Prevention, https://github.com/Epi-Info/Epi-Info-Community-Edition, under the
+Apache License 2.0. The code has been rewritten and some results changed. See
+DIFFERENCES.md. This is not a CDC product.

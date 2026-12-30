@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>One variable in a model, as one or more numeric columns.</summary>
     public sealed class Term

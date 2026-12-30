@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>
     /// Growth z-scores by the LMS method. No reference tables are included: supply L, M and S from the publisher of the reference you use.

@@ -1,17 +1,17 @@
-# openepistats
+# epinumerics
 
 The statistical methods from CDC's Epi Info 7 as a Python library. It needs NumPy and SciPy.
 
 CDC stopped developing and supporting Epi Info in September 2025. This is an independent project, built with AI. It isn't connected to CDC, and CDC hasn't reviewed it.
 
 ```python
-import openepistats as oes
+import epinumerics as epi
 
-r = oes.two_by_two(1280, 480, 320, 1920)
+r = epi.two_by_two(1280, 480, 320, 1920)
 r.exact_odds_ratio        # Estimate(value=15.985, lower=13.618, upper=18.803)
 r.fisher_two_tail
 
-m = oes.logistic(ill, [oes.numeric("age", age), oes.categorical("sex", sex)])
+m = epi.logistic(ill, [epi.numeric("age", age), epi.categorical("sex", sex)])
 m.ratios["age"]           # odds ratio with its 95% limits
 ```
 

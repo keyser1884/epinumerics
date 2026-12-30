@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>
     /// How a survey was sampled, one entry per record. Leave out strata if there was one, clusters if people were sampled singly, and weights if all were equal.

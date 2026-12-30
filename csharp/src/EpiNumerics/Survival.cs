@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>Survival just after a time at which something happened, with Greenwood's standard error. The error is NaN once survival reaches 0.</summary>
     public sealed record SurvivalPoint(double Time, double AtRisk, double Events, double Censored, double Survival, double StandardError);

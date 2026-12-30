@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>Probability distributions. Tails are computed directly, so very small p-values keep their accuracy.</summary>
     public static class Distributions

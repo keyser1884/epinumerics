@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Xunit;
-namespace OpenEpiStats.Tests;
+namespace EpiNumerics.Tests;
 
 /// <summary>Checks the library against conformance/, which holds inputs and independently calculated answers.</summary>
 public class ConformanceTests

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>One line of a fitted model. Test is F for linear regression and z for the others.</summary>
     public sealed record Coefficient(string Name, Estimate Value, double StandardError, TestResult Test);

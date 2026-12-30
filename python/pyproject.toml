@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "openepistats"
+name = "epinumerics"
 version = "0.1.0"
 description = "Epidemiological statistics reworked from Epi Info 7. Not a CDC product."
 readme = "README.md"

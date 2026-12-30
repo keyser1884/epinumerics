@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenEpiStats
+namespace EpiNumerics
 {
     /// <summary>People needed in each group.</summary>
     public sealed record GroupSizes(double First, double Second) { public double Total => First + Second; }

@@ -46,7 +46,7 @@ def test_every_kind_of_result_has_a_frame():
     x, y = [1.0, 3, 2, 5, 4, 6], [2.0, 3, 1, 6, 5, 4]
     results = [epi.stratified([(12, 5, 7, 11), (4, 9, 8, 6)]), epi.trend([0, 1, 2], [3, 4, 9], [9, 5, 4]), epi.matched_pairs(5, 2), epi.chi_square([[5, 6], [7, 8]]), epi.binomial(3, 9, 0.2), epi.exact_proportion(3, 9),
                epi.sample_size.two_groups(0.4, 0.2), epi.describe(x), epi.compare([x, y]), epi.one_sample_t(x), epi.linear(y, [epi.numeric("x", x)]), epi.pearson(x, y), epi.kaplan_meier(t, e, g), epi.compare_survival(t, e, g),
-               epi.survey_table(d, g, e), epi.survey_ratios(d, g, e), epi.survey_means(d, x, g), epi.epi_week(pd.Timestamp("2025-01-01"))]
+               epi.survey_table(d, g, e), epi.survey_ratios(d, [x == 'a' for x in g], e), epi.survey_mean_difference(d, x, g), epi.survey_means(d, x, g), epi.epi_week(pd.Timestamp("2025-01-01"))]
     for r in results:
         assert len(epi.to_frame(r)), r
     assert epi.to_frame(epi.kaplan_meier(t, e, g)).columns[0] == "group"

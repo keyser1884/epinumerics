@@ -10,6 +10,7 @@ from ._common import Estimate, TestResult, flags, labels, same_length
 from .means import Anova, MeanDifference
 from .regression import CONSTANT, LinearModel, RatioModel
 from .survival import SurvivalCurve
+from .surveys import SurveyDifference
 
 
 def count_two_by_two(exposed, ill) -> tuple[int, int, int, int]:
@@ -52,6 +53,8 @@ def _rows(result) -> list[dict]:
                 for c in result.coefficients for r in [ratios.get(c.name, blank)]]
     if isinstance(result, LinearModel):
         return [dict(term=c.name, coefficient=c.value.value, lower=c.value.lower, upper=c.value.upper, standard_error=c.standard_error, p_value=c.test.p_value) for c in result.coefficients]
+    if isinstance(result, SurveyDifference):
+        return [_flat(result)]
     if isinstance(result, SurvivalCurve):
         return [dict(group=result.group, **p._asdict()) for p in result.points]
     if isinstance(result, (Estimate, TestResult, MeanDifference, Anova)):
@@ -66,16 +69,17 @@ def _rows(result) -> list[dict]:
             elif v is not None:
                 rows.append(dict(measure=name, **_entry(v)))
         return rows
-    if isinstance(result, (list, tuple)):
+    if isinstance(result, (list, tuple)) and result and all(hasattr(r, "_asdict") for r in result):
         return [row for r in result for row in (_rows(r) if isinstance(r, SurvivalCurve) else [_flat(r)])]
     raise TypeError(f"There's no table for {type(result).__name__}.")
 
 
 def to_frame(result):
-    """Any result as a pandas DataFrame, for showing in a notebook or saving. Needs pandas.
+    """A result as a pandas DataFrame, for showing in a notebook or saving. Needs pandas.
 
     Models give a row per variable, survival curves a row per time, and surveys a row per cell or group. Everything
-    else gives a row per measure.
+    else gives a row per measure. Group summaries from compare and curves from compare_survival are left out: pass
+    result.groups or result.curves for those. Plain numbers and counts aren't results, so they raise TypeError.
     """
     import pandas as pd
 

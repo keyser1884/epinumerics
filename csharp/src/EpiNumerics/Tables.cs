@@ -45,8 +45,9 @@ namespace EpiNumerics
             double r1 = a / n1, r0 = c / n0, diff = r1 - r0, se = Math.Sqrt(r1 * (1 - r1) / n1 + r0 * (1 - r0) / n0);
             double cross = Math.Abs(a * d - b * c), yatesCross = Math.Max(0, cross - n / 2);
             double pearson = n * (cross / m1 / n1) * (cross / m0 / n0), yates = n * (yatesCross / m1 / n1) * (yatesCross / m0 / n0);
-            var odds = Check.LogLimits(b * c == 0 ? double.NaN : a * d / (b * c), Math.Sqrt(1 / a + 1 / b + 1 / c + 1 / d));
-            var risk = Check.LogLimits(c == 0 ? double.NaN : r1 / r0, Math.Sqrt(d / (c * n0) + b / (a * n1)));
+            var odds = Check.LogLimits(b * c == 0 ? (a * d == 0 ? double.NaN : double.PositiveInfinity) : a * d / (b * c), Math.Sqrt(1 / a + 1 / b + 1 / c + 1 / d));
+            var risk = Check.LogLimits(c == 0 ? double.PositiveInfinity : r1 / r0, Math.Sqrt(d / (c * n0) + b / (a * n1)));
+            if (se == 0) se = double.NaN;
             var exact = ConditionalOdds.Build(new[] { t });
             exact.TestAgainstOne(out double one, out double two, out double mid);
             double mle = exact.Mle();
@@ -101,7 +102,9 @@ namespace EpiNumerics
         private static TestResult BreslowDayTarone(IReadOnlyList<Table2x2> tables, double or)
         {
             double x2 = 0, sumDev = 0, sumVar = 0;
-            if (!(or > 0) || double.IsInfinity(or)) return new TestResult(double.NaN, tables.Count - 1, double.NaN);
+            // Tables whose margins leave only one possible answer say nothing about whether the odds ratios agree
+            int df = Math.Max(0, tables.Count(t => Math.Max(0, t.Exposed - t.Well) < Math.Min(t.Exposed, t.Ill)) - 1);
+            if (!(or > 0) || double.IsInfinity(or) || df == 0) return new TestResult(double.NaN, df, double.NaN);
             foreach (var t in tables)
             {
                 double lo = Math.Max(0, t.Exposed - t.Well), hi = Math.Min(t.Exposed, t.Ill);
@@ -116,7 +119,7 @@ namespace EpiNumerics
                 x2 += (t.A - e) * (t.A - e) / var; sumDev += t.A - e; sumVar += var;
             }
             x2 = Math.Max(0, x2 - sumDev * sumDev / sumVar);
-            return new TestResult(x2, tables.Count - 1, Distributions.ChiSquareUpper(x2, tables.Count - 1));
+            return new TestResult(x2, df, Distributions.ChiSquareUpper(x2, df));
         }
 
         /// <summary>Extended Mantel-Haenszel chi-square for a linear trend across exposure scores.</summary>

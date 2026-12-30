@@ -52,8 +52,8 @@ def _checked(time, happened, weights):
     return t, e, frequencies(weights, len(t))
 
 
-def kaplan_meier(time, happened, groups=None, weights=None) -> tuple[SurvivalCurve, ...]:
-    """One curve per group. happened is True for an event and False for someone censored."""
+def kaplan_meier(time, happened, groups=None, *, weights=None) -> tuple[SurvivalCurve, ...]:
+    """One curve per group. happened is True for an event and False for someone censored. Weights are counts of identical records."""
     t, e, w = _checked(time, happened, weights)
     same_length(len(t), groups)
     code, names = labels(["all"] * len(t) if groups is None else groups, "groups")
@@ -72,14 +72,19 @@ def kaplan_meier(time, happened, groups=None, weights=None) -> tuple[SurvivalCur
     return tuple(curves)
 
 
-def compare_survival(time, happened, groups, weights=None) -> SurvivalComparison:
-    """Do the groups' survival curves differ? Weights are frequencies."""
+def compare_survival(time, happened, groups, *, weights=None) -> SurvivalComparison:
+    """Do the groups' survival curves differ? Weights are counts of identical records.
+
+    Groups with nobody left by the first event are left out of the tests.
+    """
     t, e, w = _checked(time, happened, weights)
     same_length(len(t), groups)
     code, names = labels(groups, "groups")
     k = len(names)
     if k < 2:
         raise ValueError("Needs at least two groups.")
+    if not e.any():
+        raise ValueError("There are no events.")
     times, at = np.unique(t, return_inverse=True)
     leaving, events = np.zeros((len(times), k)), np.zeros((len(times), k))
     np.add.at(leaving, (at, code), w)
@@ -87,6 +92,10 @@ def compare_survival(time, happened, groups, weights=None) -> SurvivalComparison
     risk = leaving[::-1].cumsum(0)[::-1]
     use = events.sum(1) > 0
     risk, events = risk[use], events[use]
+    seen = risk.sum(0) > 0  # a group that had all left before the first event can't be compared
+    risk, events, k = risk[:, seen], events[:, seen], int(seen.sum())
+    if k < 2:
+        raise ValueError("Needs at least two groups with people still followed when events happened.")
     n, m = risk.sum(1), events.sum(1)
     dev = (events - risk * (m / n)[:, None])[:, :-1]
     share = risk[:, :-1] / n[:, None]
@@ -97,14 +106,15 @@ def compare_survival(time, happened, groups, weights=None) -> SurvivalComparison
         d, s = weight @ dev, scale * weight**2
         return chi_square_result(d @ _inverse(np.diag(s @ share) - (share.T * s) @ share) @ d, k - 1)
 
-    return SurvivalComparison(kaplan_meier(time, happened, groups, weights), test(np.ones(len(n))), test(n))
+    return SurvivalComparison(kaplan_meier(time, happened, groups, weights=weights), test(np.ones(len(n))), test(n))
 
 
-def cox(time, happened, terms, strata=None, weights=None, start=None, ties: str = "breslow", confidence: float = 0.95) -> RatioModel:
+def cox(time, happened, terms, *, strata=None, weights=None, start=None, ties: str = "breslow", confidence: float = 0.95) -> RatioModel:
     """Cox regression, giving hazard ratios.
 
     strata lets groups have their own baseline. For something that changes over time, give each person one record per
     stretch of time, with start saying when it began. ties is "breslow", as in Epi Info, or "efron".
+    Weights are counts of identical records. Don't use survey sampling weights: the limits would be far too narrow.
     """
     t, e, w = _checked(time, happened, weights)
     n = len(t)
@@ -117,7 +127,7 @@ def cox(time, happened, terms, strata=None, weights=None, start=None, ties: str 
     if begin is not None and not (begin < t).all():
         raise ValueError("Every start must be before its end.")
     x, names = _design(terms, n, False)
-    x = x - x.mean(0)
+    x = np.where(x.min(0) == x.max(0), 0, x - x.mean(0))
     code, levels = labels([0] * n if strata is None else strata, "strata")
     p = len(names)
 
@@ -130,6 +140,9 @@ def cox(time, happened, terms, strata=None, weights=None, start=None, ties: str 
             continue
         out = mine[np.argsort(-t[mine], kind="stable")]
         times, at = np.unique(t[died], return_inverse=True)
+        def at_risk(when, mine=mine):
+            return mine[(t[mine] >= when) & (begin[mine] < when)]
+
         risk = [(1, out, np.searchsorted(-t[out], -times, side="right"))]  # still followed at that time
         if begin is not None:
             late = mine[np.argsort(-begin[mine], kind="stable")]
@@ -138,23 +151,35 @@ def cox(time, happened, terms, strata=None, weights=None, start=None, ties: str 
         which = np.repeat(np.arange(len(times)), number)
         order = np.arange(len(which)) - np.repeat(np.cumsum(number) - number, number)
         fraction = order / number[which] if ties == "efron" else np.zeros(len(which))
-        plan.append((died, at, len(times), risk, which, fraction, np.bincount(at, w[died])[which] / number[which]))
+        plan.append((died, at, times, at_risk, risk, which, fraction, np.bincount(at, w[died])[which] / number[which]))
 
     def f(b):
         score = x @ b
         top = score.max()
         r = w * np.exp(score - top)
-        parts = np.column_stack([r, r[:, None] * x, (r[:, None, None] * x[:, :, None] * x[:, None, :]).reshape(n, -1)])
+
+        def powers(r, x):
+            return np.column_stack([r, r[:, None] * x, (r[:, None, None] * x[:, :, None] * x[:, None, :]).reshape(len(r), -1)])
+
+        parts = powers(r, x)
         log, u, info = 0.0, np.zeros(p), np.zeros((p, p))
-        for died, at, count, risk, which, fraction, share in plan:
-            total = np.zeros((count, parts.shape[1]))
+        for died, at, times, at_risk, risk, which, fraction, share in plan:
+            total, scale = np.zeros((len(times), parts.shape[1])), np.zeros(len(times))
             for sign, order, upto in risk:
                 total += sign * np.vstack([np.zeros(parts.shape[1]), parts[order].cumsum(0)])[upto]
             tied = np.zeros_like(total)
             np.add.at(tied, at, parts[died])
+            if begin is not None:
+                # Where nearly everything added was then taken away, rounding swamps what's left, so add up those at risk directly
+                added = np.concatenate([[0.0], r[risk[0][1]].cumsum()])[risk[0][2]]
+                for i in np.flatnonzero(~(total[:, 0] > 1e-6 * added)):
+                    who = at_risk(times[i])
+                    scale[i] = score[who].max() - top
+                    own = powers(w[who] * np.exp(score[who] - top - scale[i]), x[who])
+                    total[i], tied[i] = own.sum(0), own[np.isin(who, died[at == i])].sum(0)
             s = total[which] - fraction[:, None] * tied[which]
             mean = s[:, 1:p + 1] / s[:, :1]
-            log += float(w[died] @ (score[died] - top) - share @ np.log(s[:, 0]))
+            log += float(w[died] @ (score[died] - top) - share @ (np.log(s[:, 0]) + scale[which]))
             u += w[died] @ x[died] - share @ mean
             info += (share @ (s[:, p + 1:] / s[:, :1])).reshape(p, p) - (mean.T * share) @ mean
         return log, u, info

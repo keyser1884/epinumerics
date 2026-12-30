@@ -32,7 +32,7 @@ def test_says_so_when_a_model_has_no_answer(why, run):
     lambda: sample_size.two_groups(0.2, 0.2), lambda: epi.describe([1, math.nan]), lambda: epi.describe([]), lambda: epi.compare([[1, 2]]), lambda: epi.SurveyDesign(2, weights=[1, -1]),
     lambda: epi.logistic([1, 0, None], num(1, 2, 3)), lambda: epi.logistic([1, 0, 2], num(1, 2, 3)), lambda: epi.logistic([1, 1, 1], num(1, 2, 3)), lambda: epi.logistic([1, 0], num(1, 2, 3)),
     lambda: epi.categorical("x", ["a", None, "b"]), lambda: epi.categorical("x", ["a", "b"], reference="c"), lambda: epi.cox([1, 2], [1, 1], num(1, 2), start=[1, 0]),
-    lambda: growth.GrowthReference([(24, 1, 80, 0.04), (25, 1, 81, 0.04)]).at(26), lambda: epi.fisher_exact(np.full((8, 8), 20), 200_000),
+    lambda: growth.GrowthReference([(24, 1, 80, 0.04), (25, 1, 81, 0.04)]).at(26), lambda: epi.fisher_exact(np.full((8, 8), 20), max_steps=200_000),
 ])
 def test_refuses_unusable_input(run):
     with pytest.raises(ValueError):

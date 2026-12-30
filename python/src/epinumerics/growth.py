@@ -27,7 +27,11 @@ def z_score(measurement: float, l: float, m: float, s: float) -> float:
 
 def measurement_at(z: float, l: float, m: float, s: float) -> float:
     """The measurement at a given z-score."""
-    return m * math.exp(s * z) if abs(l) < 1e-9 else m * (1 + l * s * z) ** (1 / l)
+    if abs(l) < 1e-9:
+        return m * math.exp(s * z)
+    if l * s * z <= -1:
+        raise ValueError("No measurement has a z-score this extreme.")
+    return m * math.exp(math.log1p(l * s * z) / l)
 
 
 def z_score_who(measurement: float, l: float, m: float, s: float) -> float:

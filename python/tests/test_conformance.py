@@ -12,7 +12,7 @@ import epinumerics as epi
 from epinumerics import growth, sample_size
 
 DATA = Path(__file__).parents[2] / "conformance"
-CASES, CDC = ([json.loads(line) for line in open(DATA / f, encoding="utf-8")] for f in ("cases.jsonl", "cdc.jsonl"))
+CASES, CDC = ([json.loads(line) for line in (DATA / f).read_text(encoding="utf-8").splitlines()] for f in ("cases.jsonl", "cdc.jsonl"))
 FITTED = {"compareMeans", "linear", "pearson", "spearman", "logistic", "logBinomial", "matched", "cox", "survival"}
 
 
@@ -31,7 +31,7 @@ def ratio_model(m):
 
 
 def linear(y, x, w, constant):
-    m = epi.linear(y, terms(x), w, constant)
+    m = epi.linear(y, terms(x), weights=w, constant=constant)
     return dict(fitted(m), r2=m.r_squared, df=m.residual_df, sse=m.residual_squares, f=m.f)
 
 
@@ -63,12 +63,14 @@ def compare_means(g):
 
 
 def survey(strata, clusters, w, row, col, y):
-    d = epi.SurveyDesign(len(w), strata, clusters, w)
-    r, diff = epi.survey_ratios(d, row, col), epi.survey_mean_difference(d, y, row)
+    d = epi.SurveyDesign(len(w), strata=strata, clusters=clusters, weights=w)
+    # The expected answers compare the first row with the second for the first column, and give percentages
+    r, diff = epi.survey_ratios(d, [v == min(row) for v in row], [v == min(col) for v in col]), epi.survey_mean_difference(d, y, row, reference=max(row))
+    percent = lambda *v: [100 * x for x in v]
     mean = lambda m: [*m.mean, m.standard_error]
-    cells = [[c.count, c.weighted_count, *c.percent, c.standard_error, c.logit_lower, c.logit_upper, c.column_percent, c.design_effect] for c in epi.survey_table(d, row, col)]
-    return dict(df=d.degrees_of_freedom, single=d.single_cluster_strata, cells=cells, odds=r.odds_ratio, risk=r.risk_ratio, rd=[*r.risk_difference, r.risk_difference_error],
-                mean=mean(epi.survey_means(d, y)[0]), means=[mean(m) for m in epi.survey_means(d, y, row)], diff=[*diff[0], diff[1]])
+    cells = [[c.count, c.weighted_count, *percent(*c.proportion, c.standard_error, c.logit_lower, c.logit_upper, c.column_proportion), c.design_effect] for c in epi.survey_table(d, row, col)]
+    return dict(df=d.degrees_of_freedom, single=d.single_cluster_strata, cells=cells, odds=r.odds_ratio, risk=r.risk_ratio, rd=percent(*r.risk_difference, r.risk_difference_error),
+                mean=mean(epi.survey_means(d, y)[0]), means=[mean(m) for m in epi.survey_means(d, y, row)], diff=[*diff.difference, diff.standard_error])
 
 
 def survival(t, e, g):
@@ -82,12 +84,12 @@ RUN = {
     "fleiss": lambda *a: dict(ci=epi.fleiss_proportion(*a)), "frequencyLimits": lambda *a: dict(ci=epi.frequency_limits(*a)),
     "twoByTwo": two_by_two, "stratified": stratified, "trend": lambda *a: (lambda r: dict(x2=r.trend, odds=r.odds_ratios))(epi.trend(*a)), "matchedPairs": matched_pairs,
     "cochranQ": lambda m: dict(q=epi.cochran_q(m)), "rowsByColumns": rows_by_columns,
-    "twoGroups": lambda *a: dict(sizes=[n for g in sample_size.two_groups(*a) for n in g]), "populationSurvey": lambda *a: dict(n=sample_size.population_survey(*a)),
+    "twoGroups": lambda *a: dict(sizes=[n for g in sample_size.two_groups(*a[:2], power=a[2], ratio=a[3], confidence=a[4]) for n in g]), "populationSurvey": lambda *a: dict(n=sample_size.population_survey(*a[:3], confidence=a[3], design_effect=a[4], clusters=a[5])),
     "compareMeans": compare_means, "oneSampleT": lambda v: dict(t=epi.one_sample_t(v)), "survey": survey,
     "epiWeek": lambda d: dict(week=epi.epi_week(datetime.date.fromisoformat(d))),
     "growth": lambda *a: dict(z=growth.z_score(*a), who=growth.z_score_who(*a), percentile=growth.percentile(growth.z_score(*a))),
-    "linear": linear, "logistic": lambda y, x, w: ratio_model(epi.logistic(y, terms(x), w)), "logBinomial": lambda y, x, w: ratio_model(epi.log_binomial(y, terms(x), w)),
-    "matched": lambda y, s, x: ratio_model(epi.matched(y, s, terms(x))), "cox": lambda t, e, x, s, start, ties: ratio_model(epi.cox(t, e, terms(x), s, start=start, ties=ties)),
+    "linear": linear, "logistic": lambda y, x, w: ratio_model(epi.logistic(y, terms(x), weights=w)), "logBinomial": lambda y, x, w: ratio_model(epi.log_binomial(y, terms(x), weights=w)),
+    "matched": lambda y, s, x: ratio_model(epi.matched(y, terms(x), s)), "cox": lambda t, e, x, s, start, ties: ratio_model(epi.cox(t, e, terms(x), strata=s, start=start, ties=ties)),
     "survival": survival, "pearson": lambda x, y: (lambda r: dict(r=r.r, p=r.t.p_value))(epi.pearson(x, y)), "spearman": lambda x, y: (lambda r: dict(r=r.r, p=r.t.p_value))(epi.spearman(x, y)),
 }
 # The C# version has its own distribution functions to check. This one uses SciPy's, which is also where these answers came from.
@@ -122,6 +124,7 @@ def test_every_method_is_covered():
     assert {c["method"] for c in CASES} == set(RUN) - {"twoByTwo"} | NOT_IN_PYTHON
 
 
+@pytest.mark.filterwarnings("ignore:.*only one cluster")
 @pytest.mark.parametrize("method", sorted({c["method"] for c in CASES} - NOT_IN_PYTHON))
 def test_matches_independent_answers(method):
     # The survey answers come from numerical differentiation, so they are only good to about 7 figures
@@ -138,13 +141,13 @@ def two_by_two_row(row):
     r, want = epi.two_by_two(*map(int, row[:4])), [number(s) for s in row[4:]]
     got = [r.fisher_one_tail, r.fisher_two_tail, r.mid_p, r.exact_odds_ratio.value, r.exact_odds_ratio.lower, r.mid_p_odds_ratio.lower, r.exact_odds_ratio.upper, r.mid_p_odds_ratio.upper,
            r.uncorrected.statistic, r.mantel_haenszel.statistic, r.yates.statistic, r.uncorrected.p_value, r.mantel_haenszel.p_value, r.yates.p_value,
-           *r.odds_ratio, *r.risk_ratio, *r.risk_difference, r.lowest_expected]
+           *r.odds_ratio, *r.risk_ratio, *(100 * v for v in r.risk_difference), r.lowest_expected]
     assert len(got) == len(want)
     return [f"{row[:4]} #{i}: {g!r} vs {w!r}" for i, (g, w) in enumerate(zip(got, want)) if not (g == w or math.isnan(g) and math.isnan(w) or abs(g - w) <= max(1e-8 * abs(w), 1e-12))]
 
 
 def test_two_by_two_matches_independent_answers():
-    rows = list(csv.reader(open(DATA / "twobytwo.csv")))[1:]
+    rows = list(csv.reader((DATA / "twobytwo.csv").read_text().splitlines()))[1:]
     assert len(rows) > 7000
     with ProcessPoolExecutor(max_workers=8) as pool:
         bad = [b for found in pool.map(two_by_two_row, rows, chunksize=50) for b in found]

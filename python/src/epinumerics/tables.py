@@ -17,7 +17,7 @@ MAX_EXACT_TOTAL = 1_000_000
 
 @dataclass(frozen=True)
 class TwoByTwo:
-    """Risk difference is in percentage points."""
+    """lowest_expected is the smallest expected count. Below 5, prefer the exact results to the chi-square ones."""
 
     odds_ratio: Estimate
     risk_ratio: Estimate
@@ -91,24 +91,29 @@ class _ConditionalOdds:
 
     @classmethod
     def several(cls, tables) -> _ConditionalOdds:
+        if sum(sum(t) for t in tables) > MAX_EXACT_TOTAL:
+            raise TooLargeError("The tables must have 1,000,000 people or fewer between them.")
         parts = [cls.one(*t) for t in tables]
         if not parts:
             return cls(np.zeros(1), 0)
         if len(parts) == 1:
             return parts[0]
         k, last = sum(p.k for p in parts), sum(p.last for p in parts)
-        if last > 200_000:
-            raise TooLargeError("These tables are too large for the exact stratified odds ratio.")
         if last == 0:
             return cls(np.zeros(1), 0)
         # Work at the odds ratio where the expected total equals the observed one. Everything the limits need is then near the peak.
         target = min(max(k, 0.5), last - 0.5)
         tilt = _root(lambda t: sum(p.mean(t) for p in parts) - target)
-        total = np.ones(1)
+        # Chances below 1e-100 of the largest are left out. They are too far from the peak to affect any result
+        total, start = np.ones(1), 0
         for p in parts:
-            total = np.convolve(total, p.chances(tilt))
+            chances = p.chances(tilt)
+            near = np.flatnonzero(chances > 1e-100 * chances.max())
+            total, start = np.convolve(total, chances[near[0]:near[-1] + 1]), start + near[0]
+        weights = np.full(last + 1, -math.inf)
         with np.errstate(divide="ignore"):
-            return cls(np.log(total) - np.arange(last + 1) * tilt, k)
+            weights[start:start + len(total)] = np.log(total) - np.arange(start, start + len(total)) * tilt
+        return cls(weights, k)
 
     def chances(self, t: float) -> np.ndarray:
         v = self.w + self.i * t
@@ -171,12 +176,13 @@ def two_by_two(a, b, c, d) -> TwoByTwo:
     pearson, yates = (n * (x / m1 / n1) * (x / m0 / n0) for x in (cross, max(0.0, cross - n / 2)))
     exact = _ConditionalOdds.one(a, b, c, d)
     one, two, mid = exact.against_one()
-    odds = a * d / (b * c) if b * c else math.nan
-    risk = r1 / r0 if c else math.nan
+    odds, risk = ratio(a * d, b * c), ratio(r1, r0)
+    if se == 0:
+        se = math.nan  # everyone or no one was ill in each group, so there is nothing to base limits on
     return TwoByTwo(
-        log_limits(odds, math.sqrt(1 / a + 1 / b + 1 / c + 1 / d) if odds > 0 else math.nan),
-        log_limits(risk, math.sqrt(d / (c * n0) + b / (a * n1)) if risk > 0 else math.nan),
-        Estimate(100 * diff, 100 * (diff - Z95 * se), 100 * (diff + Z95 * se)),
+        log_limits(odds, math.sqrt(1 / a + 1 / b + 1 / c + 1 / d) if 0 < odds < math.inf else math.nan),
+        log_limits(risk, math.sqrt(d / (c * n0) + b / (a * n1)) if 0 < risk < math.inf else math.nan),
+        Estimate(diff, diff - Z95 * se, diff + Z95 * se),
         chi_square_result(pearson), chi_square_result(pearson * (n - 1) / n), chi_square_result(yates),
         one, two, mid, exact.estimate(1), exact.estimate(0.5), min(m1, m0) * min(n1, n0) / n,
     )
@@ -221,18 +227,22 @@ def _homogeneity(logs: np.ndarray, variances: np.ndarray) -> TestResult:
 
 def _breslow_day_tarone(tables, odds: float) -> TestResult:
     """Epi Info evaluates this at the conditional maximum likelihood odds ratio."""
-    if not 0 < odds < math.inf:
-        return chi_square_result(math.nan, len(tables) - 1)
     x2 = dev = total = 0.0
+    says = 0  # tables whose margins leave only one possible answer say nothing about whether the odds ratios agree
     for a, b, c, d in tables:
         n1, m1, m0 = a + b, a + c, b + d
         low, high = max(0.0, n1 - m0), min(n1, m1)
         if low == high:
             continue
+        says += 1
+        if not 0 < odds < math.inf:
+            continue
         e = brentq(lambda x: x * (m0 - n1 + x) - odds * (m1 - x) * (n1 - x), low, high, xtol=1e-13, rtol=1e-14)
         v = 1 / (1 / e + 1 / (m1 - e) + 1 / (n1 - e) + 1 / (m0 - n1 + e))
         x2, dev, total = x2 + (a - e) ** 2 / v, dev + a - e, total + v
-    return chi_square_result(max(0.0, x2 - dev * dev / total), len(tables) - 1)
+    if says < 2 or not total:
+        return chi_square_result(math.nan, max(0, says - 1))
+    return chi_square_result(max(0.0, x2 - dev * dev / total), says - 1)
 
 
 def trend(scores, cases, controls) -> Trend:
@@ -244,7 +254,7 @@ def trend(scores, cases, controls) -> Trend:
     m, n1 = a + b, a.sum()
     n = m.sum()
     with np.errstate(divide="ignore", invalid="ignore"):
-        x = x - (m * x).sum() / n  # from the mean, so large scores (such as years) keep their accuracy
+        x = x - ((m * x).sum() / n if x.max() > x.min() else x)  # from the mean, so large scores (such as years) keep their accuracy
         x2 = (a * x).sum() ** 2 / (n1 * (n - n1) * (m * x * x).sum() / (n * (n - 1)))
     return Trend(chi_square_result(x2), tuple(float(ratio(p * b[0], q * a[0])) for p, q in zip(a, b)))
 
@@ -268,7 +278,10 @@ def matched_pairs(case_only, control_only) -> MatchedPairs:
 
 def cochran_q(rows) -> TestResult:
     """Do several yes/no measurements on the same people have the same proportion of yes? One row per person."""
-    m = np.asarray(rows, dtype=float)
+    try:
+        m = np.array(rows, dtype=float)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Needs a table of yes/no values with at least two columns.") from None
     if m.ndim != 2 or m.shape[0] < 1 or m.shape[1] < 2 or not np.isin(m, (0, 1)).all():
         raise ValueError("Needs a table of yes/no values with at least two columns.")
     k, per_column, per_row = m.shape[1], m.sum(0), m.sum(1)
@@ -281,13 +294,16 @@ def cross_tabulate(rows, columns) -> tuple[np.ndarray, list, list]:
     (r, row_names), (c, column_names) = labels(rows, "rows"), labels(columns, "columns")
     if len(r) != len(c):
         raise ValueError("Every list needs one entry per record.")
-    out = np.zeros((len(row_names), len(column_names)))
+    out = np.zeros((len(row_names), len(column_names)), dtype=int)
     np.add.at(out, (r, c), 1)
     return out, row_names, column_names
 
 
 def _margins(counts) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    t = np.asarray(counts, dtype=float)
+    try:
+        t = np.array(counts, dtype=float)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("Every count must be a whole number, 0 or more.") from None
     if t.ndim != 2 or min(t.shape) < 2:
         raise ValueError("Needs at least two rows and two columns.")
     for x in t.flat:
@@ -304,11 +320,11 @@ def chi_square(counts) -> ChiSquare:
     return ChiSquare(chi_square_result(((t - e) ** 2 / e).sum(), (len(rows) - 1) * (len(columns) - 1)), float(e.min()))
 
 
-def fisher_exact(counts, max_steps: int = 50_000_000) -> float:
+def fisher_exact(counts, *, max_steps: int = 50_000_000) -> float:
     """Fisher's exact test for a table of any size.
 
     The chance, with these margins, of a table no more likely than the one observed. Raises TooLargeError
-    when that needs more than max_steps steps. Not derived from the FEXACT routine Epi Info uses.
+    when that needs more than max_steps steps, or has over 100,000 people. Not derived from the FEXACT routine Epi Info uses.
 
     Columns are filled one at a time. Only what each row has left matters for the rest, so partial tables with the
     same remainders are handled together. When even the likeliest completion is unlikely enough, all completions count

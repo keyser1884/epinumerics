@@ -48,14 +48,14 @@ def poly(t):
     a, b, c, d = t; n1, n0, m1 = a + b, c + d, a + c; lo, hi = max(0, m1 - n0), min(m1, n1)
     return lo, [math.comb(n1, x) * math.comb(n0, m1 - x) for x in range(lo, hi + 1)]
 def strat(T):
-    lo, w = 0, [1]
+    lo, w, used = 0, [1], 0
     for t in T:
         if min(t[0] + t[1], t[2] + t[3], t[0] + t[2], t[1] + t[3]) == 0: continue
-        l, p = poly(t); lo += l; new = [0] * (len(w) + len(p) - 1)
+        l, p = poly(t); lo += l; used += t[0]; new = [0] * (len(w) + len(p) - 1)
         for i, x in enumerate(w):
             for j, y in enumerate(p): new[i + j] += x * y
         w = new
-    k = sum(t[0] for t in T) - lo; lw = np.array([math.log(x) for x in w]); i = np.arange(len(w)); last = len(w) - 1
+    k = used - lo; lw = np.array([math.log(x) for x in w]); i = np.arange(len(w)); last = len(w) - 1
     def pr(t): v = lw + (i - k) * t; v = np.exp(v - v.max()); return v / v.sum()
     def root(f): return math.exp(optimize.brentq(f, -40, 40, xtol=1e-13, rtol=1e-14))
     mle = 0 if k == 0 else math.inf if k == last else root(lambda t: (pr(t) * (i - k)).sum())
@@ -78,18 +78,22 @@ def strat(T):
         def hom(L, V): L, W = np.array(L), 1 / np.array(V); return test(float((W * (L - (W * L).sum() / W.sum())**2).sum()), df)
         hr = hom([math.log(a * (c + d) / c / (a + b)) for a, b, c, d in T], [1/a - 1/(a+b) + 1/c - 1/(c+d) for a, b, c, d in T])
     else: hr = [None, df, None]
-    if 0 < mle < math.inf:
+    # Groups whose margins leave only one possible table say nothing about whether the odds ratios agree
+    says = sum(max(0, a + b - b - d) < min(a + b, a + c) for a, b, c, d in T)
+    if 0 < mle < math.inf and says > 1:
         bd = s1 = s2 = 0
         for a, b, c, d in T:
             n1, m1, m0 = a + b, a + c, b + d; l, h = max(0, n1 - m0), min(n1, m1)
             if l == h: continue
             e = optimize.brentq(lambda e: e * (m0 - n1 + e) - mle * (m1 - e) * (n1 - e), l, h, xtol=1e-13, rtol=1e-14); u = 1 / (1/e + 1/(m1-e) + 1/(n1-e) + 1/(m0-n1+e))
             bd += (a - e)**2 / u; s1 += a - e; s2 += u
-        bt = test(max(0, bd - s1**2 / s2), df)
-    else: bt = [None, df, None]
+        bt = test(max(0, bd - s1**2 / s2), says - 1)
+    else: bt = [None, max(0, says - 1), None]
     add('stratified', [list(map(list, T))], odds=mh, risk=rr, exact=ex, x2=test(x2, 1), corrected=test(xc, 1), oddsAgree=ho, riskAgree=hr, breslowDay=bt)
 strat([(10, 20, 30, 40), (5, 9, 3, 14)]); strat([(5, 0, 2, 9), (4, 3, 0, 8)]); strat([(3, 0, 2, 9), (4, 0, 1, 8)]); strat([(0, 5, 6, 3), (0, 7, 4, 4)]); strat([(1, 4, 0, 6), (0, 0, 3, 5), (2, 7, 1, 9)])
 strat([(400, 100, 90, 410), (300, 60, 80, 320)]); strat([(900, 100, 100, 900), (450, 50, 60, 440), (10, 3, 2, 12)])
+for blank in ([(0, 10, 0, 10)], [(0, 10, 0, 10)] * 5, [(6, 0, 9, 0), (0, 0, 3, 5)]): strat([(12, 8, 5, 15), (6, 14, 12, 8)] + blank)
+strat([(12, 8, 5, 15), (0, 10, 0, 10)])
 for _ in range(120): strat([tuple(int(v) for v in rng.integers(1, random.choice([8, 40, 150]), 4)) for _ in range(random.randint(2, 6))])
 
 # --- trend (as n-1 times the squared correlation), matched pairs, Cochran's Q

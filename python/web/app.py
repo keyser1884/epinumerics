@@ -40,7 +40,7 @@ def two_by_two(rows):
     r = epi.two_by_two(*cells)
     return [
         table("Odds and risk", LIMITS, [("Odds ratio", *r.odds_ratio), ("Odds ratio, exact (mid-P limits)", *r.mid_p_odds_ratio), ("Odds ratio, exact (Fisher limits)", *r.exact_odds_ratio),
-                                        ("Risk ratio", *r.risk_ratio), ("Risk difference (%)", *r.risk_difference)]),
+                                        ("Risk ratio", *r.risk_ratio), ("Risk difference (%)", *(100 * v for v in r.risk_difference))]),
         table("Tests", CHI, [chi("Uncorrected", r.uncorrected), chi("Mantel-Haenszel", r.mantel_haenszel), chi("Yates corrected", r.yates), ("Fisher exact, two-tailed", None, r.fisher_two_tail),
                              ("Fisher exact, one-tailed", None, r.fisher_one_tail), ("Mid-P exact, one-tailed", None, r.mid_p)]),
     ], low_counts(r.lowest_expected), f"epi.two_by_two({', '.join(map(str, cells))})"
@@ -106,14 +106,14 @@ def poisson(x, e):
 def two_groups(p1, p2, ratio, power, conf):
     check_percentages(p1, p2, power, conf)
     args = f"{share(p1)}, {share(p2)}, power={share(power)}, ratio={ratio}, confidence={share(conf)}"
-    r = sample_size.two_groups(share(p1), share(p2), share(power), ratio, share(conf))
+    r = sample_size.two_groups(share(p1), share(p2), power=share(power), ratio=ratio, confidence=share(conf))
     names = [("Kelsey", r.kelsey), ("Fleiss", r.fleiss), ("Fleiss, corrected", r.fleiss_corrected)]
     return [table("People needed", [["Cases or exposed", "i"], ["Controls or unexposed", "i"], ["Total", "i"]], [(name, *g, g.total) for name, g in names])], "", f"epi.sample_size.two_groups({args})"
 
 
 def survey(pop, p, margin, deff, clusters):
     check_percentages(p, margin)
-    n = sample_size.population_survey(pop, share(p), share(margin), 0.95, deff, clusters)
+    n = sample_size.population_survey(pop, share(p), share(margin), design_effect=deff, clusters=clusters)
     rows = [("People per cluster", n), ("Total", n * clusters)] if clusters > 1 else [("People", n)]
     return [table("People needed", [["95% confidence", "i"]], rows)], "", f"epi.sample_size.population_survey({pop}, {share(p)}, {share(margin)}, design_effect={deff}, clusters={clusters})"
 

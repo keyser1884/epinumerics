@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from scipy import stats
 
-from ._common import inside, positive
+from ._common import count, inside, positive
 
 
 class GroupSizes(NamedTuple):
@@ -28,7 +28,7 @@ class TwoGroupSampleSize(NamedTuple):
     fleiss_corrected: GroupSizes
 
 
-def two_groups(first: float, second: float, power: float = 0.8, ratio: float = 1, confidence: float = 0.95) -> TwoGroupSampleSize:
+def two_groups(first: float, second: float, *, power: float = 0.8, ratio: float = 1, confidence: float = 0.95) -> TwoGroupSampleSize:
     """For unmatched case-control and cohort studies.
 
     first and second are the proportions to tell apart: exposure in cases and controls, or illness in exposed and
@@ -49,7 +49,7 @@ def two_groups(first: float, second: float, power: float = 0.8, ratio: float = 1
     return TwoGroupSampleSize(*(GroupSizes(math.ceil(n), math.ceil(n * ratio)) for n in (kelsey, fleiss, corrected)))
 
 
-def population_survey(population: float, expected: float, margin: float, confidence: float = 0.95, design_effect: float = 1, clusters: int = 1) -> int:
+def population_survey(population: float, expected: float, margin: float, *, confidence: float = 0.95, design_effect: float = 1, clusters: int = 1) -> int:
     """People per cluster for a survey estimating a proportion to within margin.
 
     Multiply by the number of clusters for the total. Follows Epi Info in rounding to the nearest person before
@@ -58,18 +58,20 @@ def population_survey(population: float, expected: float, margin: float, confide
     positive(population, "population"), positive(design_effect, "design_effect")
     for value, name in ((expected, "expected"), (margin, "margin"), (confidence, "confidence")):
         inside(value, name)
-    if clusters < 1:
+    if count(clusters, "clusters") < 1:
         raise ValueError("clusters must be 1 or more.")
     n = stats.norm.isf((1 - confidence) / 2) ** 2 * expected * (1 - expected) / margin**2
-    return math.ceil(design_effect * round(n / (1 + n / population)) / clusters)
+    return max(1, math.ceil(design_effect * round(n / (1 + n / population)) / clusters))
 
 
 def proportion_from_odds_ratio(odds_ratio: float, second: float) -> float:
     """First-group proportion that gives this odds ratio against the second."""
+    second, odds_ratio = inside(second, "second"), positive(odds_ratio, "odds_ratio")
     return second * odds_ratio / (1 + second * (odds_ratio - 1))
 
 
 def odds_ratio_from_proportions(first: float, second: float) -> float:
+    first, second = inside(first, "The first proportion"), inside(second, "The second proportion")
     return first * (1 - second) / (second * (1 - first))
 
 
@@ -78,4 +80,4 @@ def risk_ratio_from_odds_ratio(odds_ratio: float, second: float) -> float:
 
 
 def odds_ratio_from_risk_ratio(risk_ratio: float, second: float) -> float:
-    return odds_ratio_from_proportions(risk_ratio * second, second)
+    return odds_ratio_from_proportions(positive(risk_ratio, "risk_ratio") * second, second)

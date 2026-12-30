@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from scipy import stats
 
-from ._common import Z95, Estimate, count, inside, positive
+from ._common import Z95, Estimate, count, inside, positive, real
 
 
 class CountProbabilities(NamedTuple):
@@ -28,6 +28,7 @@ def _tails(d, x: float) -> CountProbabilities:
 def binomial(observed, n, p) -> CountProbabilities:
     """Chance of the observed count out of n when the expected proportion is p."""
     x, n = count(observed, "observed"), count(n, "n")
+    p = real(p, "p")
     if not 0 <= p <= 1:
         raise ValueError("p must be between 0 and 1.")
     if x > n:
@@ -37,6 +38,7 @@ def binomial(observed, n, p) -> CountProbabilities:
 
 def poisson(observed, expected) -> CountProbabilities:
     """Chance of the observed count when the expected count is known."""
+    expected = real(expected, "expected")
     if not 0 <= expected < math.inf:
         raise ValueError("expected must be 0 or more.")
     return _tails(stats.poisson(expected), count(observed, "observed"))
@@ -49,7 +51,7 @@ def _share(x, n) -> tuple[float, float]:
     return x, n
 
 
-def exact_proportion(x, n, confidence: float = 0.95) -> Estimate:
+def exact_proportion(x, n, *, confidence: float = 0.95) -> Estimate:
     """Exact (Clopper-Pearson) limits."""
     x, n = _share(x, n)
     tail = (1 - inside(confidence, "confidence")) / 2
@@ -76,4 +78,5 @@ def fleiss_proportion(x, n) -> Estimate:
 
 def frequency_limits(x, n) -> Estimate:
     """The limits Epi Info shows for frequencies: exact below a total of 300, Wilson from there up."""
+    x, n = _share(x, n)
     return exact_proportion(x, n) if n < 300 or x == n else wilson_proportion(x, n)

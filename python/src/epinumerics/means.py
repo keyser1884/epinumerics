@@ -61,7 +61,7 @@ def describe(values) -> Summary:
     if n == 0:
         raise ValueError("There is no data.")
     mean = v.mean()
-    mean += (v - mean).mean()
+    mean = v[0] if v[0] == v[-1] else mean + (v - mean).mean()  # identical values must give no spread at all, not a rounding error
     variance = float(((v - mean) ** 2).sum() / (n - 1)) if n > 1 else math.nan
     each, times = np.unique(v, return_counts=True)
 
@@ -91,6 +91,7 @@ def compare(groups) -> GroupComparison:
     groups is a list of lists of measurements. The unequal-variance t-test uses the fractional Satterthwaite degrees
     of freedom directly. Epi Info interpolates between whole ones.
     """
+    groups = [numbers(x, "groups") for x in groups]
     g = tuple(describe(x) for x in groups)
     k = len(g)
     if k < 2:
@@ -99,7 +100,7 @@ def compare(groups) -> GroupComparison:
     n = size.sum()
     if n <= k:
         raise ValueError("At least one group needs two or more values.")
-    grand = float((size * mean).sum() / n)
+    grand = float((size * mean).sum() / n) if (mean != mean[0]).any() else float(mean[0])
     between, within = float((size * (mean - grand) ** 2).sum()), float(((size - 1) * np.nan_to_num(variance)).sum())
     df_b, df_w = k - 1, float(n - k)
     pooled = within / df_w

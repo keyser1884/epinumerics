@@ -8,7 +8,7 @@ from typing import NamedTuple
 import numpy as np
 from scipy import stats
 
-from ._common import Estimate, TestResult, chi_square_result, numbers
+from ._common import Estimate, TestResult, chi_square_result, numbers, t_quantile
 
 
 class Summary(NamedTuple):
@@ -81,7 +81,7 @@ def one_sample_t(values) -> TestResult:
 def _difference(d: float, se: float, df: float) -> MeanDifference:
     if not (df > 0 and se > 0):
         return MeanDifference(Estimate(d, math.nan, math.nan), TestResult(math.nan, df, math.nan))
-    half = float(stats.t.isf(0.025, df)) * se
+    half = t_quantile(0.025, df) * se
     return MeanDifference(Estimate(d, d - half, d + half), TestResult(d / se, float(df), float(2 * stats.t.sf(abs(d / se), df))))
 
 

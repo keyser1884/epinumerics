@@ -15,7 +15,11 @@ keywords = ["epidemiology", "statistics", "public health", "Epi Info", "StatCalc
 classifiers = ["Development Status :: 3 - Alpha", "Intended Audience :: Healthcare Industry", "Intended Audience :: Science/Research", "Programming Language :: Python :: 3", "Topic :: Scientific/Engineering :: Medical Science Apps."]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+pandas = ["pandas>=1.5"]
+test = ["pytest>=8", "pandas>=1.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples"]

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EpiNumerics</title>
+<meta name="description" content="The statistical calculators from Epi Info, in a browser." />
+<meta name="theme-color" content="#0b3b3a" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header><div class="wrap">
+  <h1>EpiNumerics</h1>
+  <p>The statistical calculators from Epi Info, which CDC stopped supporting in September 2025. They run in your browser, and what you type stays on your computer.</p>
+</div></header>
+<div class="wrap layout">
+  <nav aria-label="Calculators"><div id="menu"></div><label id="picker"><span>Calculator</span><select id="pick"></select></label></nav>
+  <main>
+    <h2 id="name"></h2>
+    <p id="help"></p>
+    <form id="form"><div id="inputs"></div></form>
+    <p id="message" role="status"></p>
+    <div id="results"></div>
+    <section id="code" hidden>
+      <h3>The same in Python</h3>
+      <pre><code id="python"></code></pre>
+      <button type="button" id="copy">Copy</button>
+    </section>
+    <footer>
+      <p>These use the EpiNumerics library, which is checked against answers worked out separately from Epi Info. Some results differ from Epi Info’s where its published code is wrong. The 95% limits for odds and risk ratios use Epi Info’s rounded 1.96.</p>
+      <p>Built with AI, based on Epi Info’s source code, under the Apache 2.0 licence. It isn’t connected to CDC, and CDC hasn’t reviewed it.</p>
+    </footer>
+  </main>
+</div>
+<script type="module" src="page.js"></script>
+</body>
+</html>

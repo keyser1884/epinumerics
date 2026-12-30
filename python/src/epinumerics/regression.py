@@ -9,7 +9,7 @@ import numpy as np
 from scipy import stats
 from scipy.special import expit
 
-from ._common import Estimate, ModelError, TestResult, flags, frequencies, inside, labels, numbers, same_length
+from ._common import Estimate, ModelError, TestResult, flags, frequencies, inside, labels, numbers, same_length, t_quantile
 
 CONSTANT = "CONSTANT"
 
@@ -152,7 +152,7 @@ def linear(outcome, terms, weights=None, constant: bool = True, confidence: floa
         b, inv = A @ b, A @ inv @ A.T
         b[-1] += mean
     mse, df_m = sse / df, p - 1 if constant else p
-    cov, t = inv * mse, float(stats.t.isf((1 - inside(confidence, "confidence")) / 2, df))
+    cov, t = inv * mse, t_quantile((1 - inside(confidence, "confidence")) / 2, df)
     with np.errstate(divide="ignore", invalid="ignore"):
         f = float(np.float64(sst - sse) / df_m / mse)
         se = np.sqrt(np.diag(cov))

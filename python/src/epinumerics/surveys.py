@@ -5,9 +5,8 @@ import math
 from typing import NamedTuple
 
 import numpy as np
-from scipy import stats
 
-from ._common import Estimate, inside, labels, numbers, ratio, same_length
+from ._common import Estimate, inside, labels, numbers, ratio, same_length, t_quantile
 
 
 class SurveyDesign:
@@ -48,7 +47,7 @@ class SurveyDesign:
 
     def _multiplier(self, confidence: float) -> float:
         inside(confidence, "confidence")
-        return float(stats.t.isf((1 - confidence) / 2, self.degrees_of_freedom)) if self.degrees_of_freedom > 0 else math.nan
+        return t_quantile((1 - confidence) / 2, self.degrees_of_freedom) if self.degrees_of_freedom > 0 else math.nan
 
 
 class SurveyCell(NamedTuple):

@@ -21,6 +21,19 @@ Remove records with missing values first.
 
 Fisher's exact test raises `TooLargeError` on large tables with many rows and columns, such as 5x5 with 100 people. `max_steps` raises the limit.
 
+## Ways to use it
+
+- **From Python**, as above.
+- **From records.** `count_two_by_two` and `count_strata` turn a line list into counts, and `to_frame` turns any result into a pandas DataFrame:
+
+  ```python
+  counts = epi.count_two_by_two(people["ate_chicken"], people["ill"])
+  epi.to_frame(epi.two_by_two(*counts))
+  ```
+
+- **In a Fabric notebook.** [examples/fabric_notebook.ipynb](examples/fabric_notebook.ipynb) is a worked outbreak analysis for Python or PySpark notebooks. Its code has been run on the Python and package versions in Fabric Runtime 1.3, and with Spark 3.5 and Delta tables on a PC. It hasn't been run in Fabric itself.
+- **In a browser.** `web/` has ten of the calculators on one page, with no server behind it. This library does the calculations in the browser, using [Pyodide](https://pyodide.org). `python web/build.py` puts the page in `web/dist`, which can go on any static web host. The first visit downloads about 25 MB of Python from a public CDN; what people type isn't sent anywhere.
+
 ## What's in it
 
 | | |
@@ -32,6 +45,7 @@ Fisher's exact test raises `TooLargeError` on large tables with many rows and co
 | Regression | `linear`, `logistic`, `matched`, `log_binomial`, `pearson`, `spearman` |
 | Survival | `kaplan_meier`, `compare_survival`, `cox` |
 | Surveys | `SurveyDesign` with `survey_frequencies`, `survey_table`, `survey_ratios`, `survey_means`, `survey_mean_difference` |
+| Records | `count_two_by_two`, `count_strata`, `to_frame` |
 | Other | `growth`, `epi_week` |
 
 Apache 2.0.

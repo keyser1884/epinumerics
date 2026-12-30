@@ -38,6 +38,13 @@ def chi_square_result(x: float, df: float = 1) -> TestResult:
     return TestResult(float(x), float(df), float(stats.chi2.sf(x, df)))
 
 
+def t_quantile(tail: float, df: float) -> float:
+    """The t value with this much probability above it."""
+    t = float(stats.t.isf(tail, df))
+    # One Newton step, because SciPy before 1.12 is only good to about 9 figures here
+    return t + float((stats.t.sf(t, df) - tail) / stats.t.pdf(t, df))
+
+
 def count(x, name: str = "count") -> float:
     v = float(x)
     if not (0 <= v <= 9e15) or v != math.floor(v):
@@ -57,8 +64,16 @@ def positive(x, name: str) -> float:
     return float(x)
 
 
+def missing(x) -> bool:
+    """None, NaN, NaT or pandas' NA."""
+    return x is None or type(x).__name__ == "NAType" or bool(x != x)
+
+
 def numbers(v, name: str) -> np.ndarray:
-    a = np.asarray(v, dtype=float)
+    try:
+        a = np.asarray(v, dtype=float)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must all be numbers. Remove missing values first.") from None
     if a.ndim != 1:
         raise ValueError(f"{name} must be a single list of numbers.")
     if not np.isfinite(a).all():
@@ -69,7 +84,7 @@ def numbers(v, name: str) -> np.ndarray:
 def flags(v, name: str) -> np.ndarray:
     """Yes/no values, as True/False or 1/0."""
     a = np.asarray(v)
-    if a.ndim != 1 or not all(x is not None and x in (0, 1) for x in a.tolist()):
+    if a.ndim != 1 or not all(not missing(x) and x in (0, 1) for x in a.tolist()):
         raise ValueError(f"{name} must be True/False or 1/0, with no missing values.")
     return a.astype(bool)
 
@@ -77,7 +92,7 @@ def flags(v, name: str) -> np.ndarray:
 def labels(v, name: str) -> tuple[np.ndarray, list]:
     """Group names as positions in a sorted list of the different names."""
     items = np.asarray(v, dtype=object).tolist()
-    if any(x is None or x != x for x in items):
+    if any(map(missing, items)):
         raise ValueError(f"{name} has missing values. Remove those records first.")
     try:
         levels = sorted(set(items))

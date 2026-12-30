@@ -320,7 +320,7 @@ def fisher_exact(counts, max_steps: int = 50_000_000) -> float:
         raise TooLargeError("This table is too large for the exact test.")
     if len(rows) > len(columns):
         rows, columns = columns, rows
-    rows, columns = np.sort(rows).astype(np.int64), np.sort(columns)[::-1].astype(np.int64)
+    rows, columns = np.sort(rows).astype(np.intp), np.sort(columns)[::-1].astype(np.intp)
     lf = gammaln(np.arange(n + 1) + 1.0)
     constant = lf[rows].sum() + lf[columns].sum() - lf[n]
     limit = constant - lf[t.astype(int)].sum() + 1e-7  # the same allowance for rounding that R uses
@@ -338,13 +338,13 @@ def fisher_exact(counts, max_steps: int = 50_000_000) -> float:
         left = nodes[-1]
         parent = np.arange(len(left))
         need, weight = np.full(len(left), need_all), np.zeros(len(left))
-        rest = np.empty((len(left), 0), dtype=np.int64)
+        rest = np.empty((len(left), 0), dtype=np.intp)
         room = left[:, ::-1].cumsum(1)[:, ::-1]
         for i in range(left.shape[1]):
             after = room[parent, i + 1] if i + 1 < left.shape[1] else 0
             low, high = np.maximum(0, need - after), np.minimum(left[parent, i], need)
             ways = high - low + 1
-            spend(10 * ways.sum())  # these are kept in memory, so they cost more
+            spend(10 * ways.sum(dtype=float))  # these are kept in memory, so they cost more
             pick = np.repeat(np.arange(len(parent)), ways)
             x = low[pick] + np.arange(len(pick)) - np.repeat(np.cumsum(ways) - ways, ways)
             parent, need, weight = parent[pick], need[pick] - x, weight[pick] - lf[x]
@@ -382,13 +382,13 @@ def fisher_exact(counts, max_steps: int = 50_000_000) -> float:
         new = np.flatnonzero(np.r_[True, (at[1:] != at[:-1]) | (key[1:] != key[:-1])])
         return at[new], log[new], np.add.reduceat(times, new)
 
-    at, log, times = settle(0, np.zeros(1, dtype=np.int64), np.array([constant]), np.ones(1))
+    at, log, times = settle(0, np.zeros(1, dtype=np.intp), np.array([constant]), np.ones(1))
     for j, (first, child, weight) in enumerate(links):
         if not len(at):
             break
         ways = first[at + 1] - first[at]
+        spend(ways.sum(dtype=float))
         upto = np.cumsum(ways)
-        spend(upto[-1])
         # In blocks of about a million, to limit memory
         cuts = np.unique(np.r_[0, np.searchsorted(upto, np.arange(1_000_000, upto[-1], 1_000_000)), len(at)])
         found = []

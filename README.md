@@ -42,6 +42,7 @@ Where Epi Info gives a different answer, `DIFFERENCES.md` says so and why.
 - Fisher's exact test gives up on large tables with many rows and columns, such as 5x5 with 100 people. It says so rather than guessing.
 - Remove records with missing values before calling.
 - WHO and CDC growth reference tables aren't included. I couldn't find a licence for the WHO tables that allows it.
+- Not carried over yet: the survival curves Epi Info draws from a Cox model, and its arm-circumference z-scores, which nothing in Epi Info uses.
 - Means don't take weights. For weighted surveys use `ComplexSamples`.
 
 ## Licence

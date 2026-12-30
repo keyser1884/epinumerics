@@ -1,0 +1,323 @@
+"""Linear, logistic, matched logistic and log-binomial regression, and correlation."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import numpy as np
+from scipy import stats
+from scipy.special import expit
+
+from ._common import Estimate, ModelError, TestResult, flags, frequencies, inside, labels, numbers, same_length
+
+CONSTANT = "CONSTANT"
+
+
+@dataclass(frozen=True, eq=False)
+class Term:
+    """One variable in a model, as one or more numeric columns. Make one with numeric, categorical or interaction."""
+
+    names: tuple[str, ...]
+    columns: np.ndarray
+
+
+def numeric(name: str, values) -> Term:
+    return Term((name,), numbers(values, name)[:, None])
+
+
+def categorical(name: str, values, reference=None) -> Term:
+    """A 0/1 column for each level except the reference, which is the first in order unless given."""
+    codes, levels = labels(values, name)
+    if len(levels) < 2:
+        raise ValueError(f"{name} needs at least two levels.")
+    if reference is None:
+        reference = levels[0]
+    if reference not in levels:
+        raise ValueError(f"{name} has no records with the reference level {reference!r}.")
+    keep = [i for i, level in enumerate(levels) if level != reference]
+    return Term(tuple(f"{name} ({levels[i]}/{reference})" for i in keep), (codes[:, None] == keep).astype(float))
+
+
+def interaction(a: Term, b: Term) -> Term:
+    """Products of every pair of columns."""
+    same_length(len(a.columns), b.columns)
+    return Term(tuple(f"{x} * {y}" for x in a.names for y in b.names), (a.columns[:, :, None] * b.columns[:, None, :]).reshape(len(a.columns), -1))
+
+
+class Coefficient(NamedTuple):
+    """One line of a fitted model. test is F for linear regression and z for the others."""
+
+    name: str
+    value: Estimate
+    standard_error: float
+    test: TestResult
+
+
+@dataclass(frozen=True, eq=False)
+class LinearModel:
+    coefficients: tuple[Coefficient, ...]
+    covariance: np.ndarray
+    r_squared: float
+    residual_df: float
+    residual_squares: float
+    model_squares: float
+    f: TestResult
+
+
+@dataclass(frozen=True, eq=False)
+class RatioModel:
+    """A model fitted by maximum likelihood.
+
+    Coefficients are on the log scale; ratios gives odds, risk or hazard ratios. score and likelihood_ratio test all
+    the variables together.
+    """
+
+    coefficients: tuple[Coefficient, ...]
+    covariance: np.ndarray
+    log_likelihood: float
+    score: TestResult
+    likelihood_ratio: TestResult
+    iterations: int
+
+    @property
+    def ratios(self) -> dict[str, Estimate]:
+        """One ratio per variable, leaving out the constant."""
+        return {c.name: Estimate(*map(_exp, c.value)) for c in self.coefficients if c.name != CONSTANT}
+
+    def combine(self, weights, confidence: float = 0.95) -> Estimate:
+        """The ratio for a change across several coefficients at once, one weight for each.
+
+        With an interaction, for example, the ratio for A when B is 10 has weight 1 on A and 10 on A * B.
+        """
+        w = numbers(weights, "weights")
+        if len(w) != len(self.coefficients):
+            raise ValueError("Needs one weight per coefficient.")
+        b = float(w @ [c.value.value for c in self.coefficients])
+        half = float(stats.norm.isf((1 - inside(confidence, "confidence")) / 2)) * math.sqrt(w @ self.covariance @ w)
+        return Estimate(_exp(b), _exp(b - half), _exp(b + half))
+
+
+def _exp(x: float) -> float:
+    return math.exp(x) if x < 709 else math.inf
+
+
+def _design(terms, n: int, constant: bool) -> tuple[np.ndarray, tuple[str, ...]]:
+    """Columns of the model, with the constant last as in Epi Info."""
+    terms = [terms] if isinstance(terms, Term) else list(terms)
+    same_length(n, *(t.columns for t in terms))
+    names = tuple(name for t in terms for name in t.names) + ((CONSTANT,) if constant else ())
+    if not names:
+        raise ValueError("The model has no variables.")
+    return np.column_stack([*(t.columns for t in terms), *([np.ones(n)] if constant else [])]), names
+
+
+def _inverse(m: np.ndarray) -> np.ndarray:
+    """Inverse of a symmetric positive definite matrix, scaled so units of measurement don't matter."""
+    d = np.diag(m)
+    if not (np.isfinite(m).all() and (d > 0).all()):
+        raise ModelError("The model can't be fitted. A variable may never change, or may predict the outcome perfectly.")
+    scale = 1 / np.sqrt(d)
+    try:
+        L = np.linalg.cholesky(m * np.outer(scale, scale))
+    except np.linalg.LinAlgError:
+        L = np.zeros((1, 1))
+    if not (np.diag(L) ** 2 > 1e-11).all():
+        raise ModelError("The model can't be fitted because one variable can be worked out from the others.")
+    half = np.linalg.solve(L, np.diag(scale))
+    return half.T @ half
+
+
+def linear(outcome, terms, weights=None, constant: bool = True, confidence: float = 0.95) -> LinearModel:
+    """Least squares. Weights are frequencies: a weight of 3 is the same as three identical records."""
+    y = numbers(outcome, "outcome")
+    n = len(y)
+    x, names = _design(terms, n, constant)
+    w = frequencies(weights, n)
+    p, total = len(names), w.sum()
+    df = float(total - p)
+    if not df > 0:
+        raise ModelError("There are too few records for this many variables.")
+    # Centring first keeps accuracy when values are far from 0
+    centre, mean = np.zeros(p), 0.0
+    if constant:
+        centre[:-1], mean = w @ x[:, :-1] / total, float(w @ y / total)
+    z, e = x - centre, y - mean
+    inv = _inverse((z.T * w) @ z)
+    b = inv @ (z.T @ (w * e))
+    sst, sse = float(w @ e**2), float(w @ (e - z @ b) ** 2)
+    if constant:  # back to the original origin
+        A = np.eye(p)
+        A[-1, :-1] = -centre[:-1]
+        b, inv = A @ b, A @ inv @ A.T
+        b[-1] += mean
+    mse, df_m = sse / df, p - 1 if constant else p
+    cov, t = inv * mse, float(stats.t.isf((1 - inside(confidence, "confidence")) / 2, df))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        f = float(np.float64(sst - sse) / df_m / mse)
+        se = np.sqrt(np.diag(cov))
+        coefficients = tuple(Coefficient(name, Estimate(float(v), float(v - t * s), float(v + t * s)), float(s), TestResult(float((v / s) ** 2), 1.0, float(2 * stats.t.sf(abs(v / s), df)))) for name, v, s in zip(names, b, se))
+        return LinearModel(coefficients, cov, float(1 - np.float64(sse) / sst), df, sse, sst - sse, TestResult(f, float(df_m), float(stats.f.sf(f, df_m, df))))
+
+
+class Correlation(NamedTuple):
+    r: float
+    t: TestResult
+
+
+def pearson(x, y) -> Correlation:
+    x, y = numbers(x, "x"), numbers(y, "y")
+    if len(x) != len(y) or len(x) < 3:
+        raise ValueError("Needs at least three pairs.")
+    a, b, df = x - x.mean(), y - y.mean(), len(x) - 2
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.clip(a @ b / np.sqrt((a @ a) * (b @ b)), -1, 1)
+        t = r * np.sqrt(df / ((1 - r) * (1 + r)))
+    return Correlation(float(r), TestResult(float(t), float(df), float(2 * stats.t.sf(abs(t), df))))
+
+
+def spearman(x, y) -> Correlation:
+    """Pearson's correlation of the ranks, with ties sharing their average rank."""
+    return pearson(stats.rankdata(numbers(x, "x")), stats.rankdata(numbers(y, "y")))
+
+
+def _fit(names, start, f, empty, confidence: float) -> RatioModel:
+    """Newton's method, halving any step that doesn't improve the fit. f(b) gives log-likelihood, score and information."""
+    z = float(stats.norm.isf((1 - inside(confidence, "confidence")) / 2))
+    p = len(names)
+    free = p if empty is None else p - 1
+    null = score = math.nan
+    if free:
+        null, u, info = f(np.zeros(p) if empty is None else empty)
+        score = float(u @ _inverse(info) @ u)
+    b = np.array(start, dtype=float)
+    log, u, info = f(b)
+    if not math.isfinite(log):
+        raise ModelError("The model can't be started from this data.")
+    first, iteration = None, 0
+    while True:
+        cov = _inverse(info)
+        first = np.diag(cov) if first is None else first
+        step = cov @ u
+        if step @ u < 1e-18 * (1 + abs(log)):
+            # Nothing left to gain, yet still travelling or with no information left: the best answer is infinitely far away
+            if ((abs(step) > 1e-4 * (1 + abs(b))) | (np.diag(cov) > 1e9 * first)).any():
+                raise ModelError("A variable predicts the outcome perfectly, so its ratio is infinite or zero.")
+            b = b + step
+            log, u, info = f(b)
+            cov = _inverse(info)
+            break
+        iteration += 1
+        if iteration > 100:
+            raise ModelError("The model didn't settle on an answer. A variable may predict the outcome perfectly.")
+        for half in range(50):
+            trial = b + step / 2**half
+            result = f(trial)
+            if result[0] >= log - 1e-13 * abs(log):
+                break
+        else:
+            break
+        if (trial == b).all():
+            break
+        b, (log, u, info) = trial, result
+    se = np.sqrt(np.diag(cov))
+    coefficients = tuple(Coefficient(name, Estimate(float(v), float(v - z * s), float(v + z * s)), float(s), TestResult(float(v / s), math.nan, float(2 * stats.norm.sf(abs(v / s))))) for name, v, s in zip(names, b, se))
+
+    def overall(x: float) -> TestResult:
+        return TestResult(float(x), float(free), float(stats.chi2.sf(max(x, 0), free)) if free else math.nan)
+
+    return RatioModel(coefficients, cov, float(log), overall(score), overall(2 * (log - null)), iteration)
+
+
+def _cases(outcome) -> np.ndarray:
+    y = flags(outcome, "outcome")
+    if y.all() or not y.any():
+        raise ValueError("Needs records both with and without the outcome.")
+    return y
+
+
+def logistic(outcome, terms, weights=None, constant: bool = True, confidence: float = 0.95) -> RatioModel:
+    """Unmatched logistic regression, giving odds ratios."""
+    y = _cases(outcome)
+    x, names = _design(terms, len(y), constant)
+    w = frequencies(weights, len(y))
+    start = np.zeros(len(names))
+    if constant:
+        start[-1] = math.log(w[y].sum() / w[~y].sum())
+    sign = np.where(y, 1.0, -1.0)
+
+    def f(b):
+        e = x @ b
+        miss = expit(-sign * e)
+        return -float(w @ np.logaddexp(0, -sign * e)), x.T @ (w * sign * miss), (x.T * (w * expit(e) * expit(-e))) @ x
+
+    return _fit(names, start, f, start if constant else None, confidence)
+
+
+def log_binomial(outcome, terms, weights=None, confidence: float = 0.95) -> RatioModel:
+    """Log-binomial regression, giving risk ratios.
+
+    Fitted probabilities can't go above 1. Where the best fit lies on that limit there is no usual standard error, and
+    this raises ModelError.
+    """
+    y = _cases(outcome)
+    x, names = _design(terms, len(y), True)
+    w = frequencies(weights, len(y))
+    start = np.zeros(len(names))
+    start[-1] = math.log(w[y].sum() / w.sum())
+
+    def f(b):
+        e = x @ b
+        if (e >= 0).any():
+            return math.nan, None, None
+        q = np.exp(e)
+        odds = np.where(y, 0, q / -np.expm1(e))
+        return float(w @ np.where(y, e, np.log1p(-q))), x.T @ (w * np.where(y, 1, -odds)), (x.T * (w * odds / -np.expm1(e))) @ x
+
+    m = _fit(names, start, f, start, confidence)
+    u = f(np.array([c.value.value for c in m.coefficients]))[1]
+    if u is None or u @ m.covariance @ u > 1e-8:
+        raise ModelError("The best fit has a risk of 100% for someone, so the risk ratios can't be estimated this way.")
+    return m
+
+
+def matched(outcome, sets, terms, confidence: float = 0.95) -> RatioModel:
+    """Logistic regression for matched sets, conditioning on the number of cases in each.
+
+    Any number of cases and controls per set is handled exactly. Sets that are all cases or all controls say nothing
+    about the odds ratios and are left out.
+    """
+    y = flags(outcome, "outcome")
+    same_length(len(y), sets)
+    x, names = _design(terms, len(y), False)
+    codes, _ = labels(sets, "sets")
+    order = np.argsort(codes, kind="stable")
+    groups = [g for g in np.split(order, np.flatnonzero(np.diff(codes[order])) + 1) if 0 < y[g].sum() < len(g)]
+    if not groups:
+        raise ValueError("No matched set has both a case and a control.")
+    p = len(names)
+
+    def f(b):
+        log, u, info = 0.0, np.zeros(p), np.zeros((p, p))
+        for g in groups:
+            z, d = x[g], int(y[g].sum())
+            e = z @ b
+            e = e - e.max()
+            # s[k] sums over every way of picking k people; s1 and s2 are its first and second derivatives
+            s, s1, s2, scale = np.zeros(d + 1), np.zeros((d + 1, p)), np.zeros((d + 1, p, p)), 0.0
+            s[0] = 1
+            for t, v in zip(np.exp(e), z):
+                cross = s1[:-1, :, None] * v
+                s2[1:] += t * (s2[:-1] + cross + cross.transpose(0, 2, 1) + s[:-1, None, None] * np.outer(v, v))
+                s1[1:] += t * (s1[:-1] + s[:-1, None] * v)
+                s[1:] += t * s[:-1]
+                big = s.max()
+                if big > 1e100:
+                    s, s1, s2, scale = s / big, s1 / big, s2 / big, scale + math.log(big)
+            mean = s1[d] / s[d]
+            log += float(e[y[g]].sum()) - math.log(s[d]) - scale
+            u += z[y[g]].sum(0) - mean
+            info += s2[d] / s[d] - np.outer(mean, mean)
+        return log, u, info
+
+    return _fit(names, np.zeros(p), f, None, confidence)

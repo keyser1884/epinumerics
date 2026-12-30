@@ -1,8 +1,8 @@
-# EpiStats
+# OpenEpiStats
 
-The statistical methods from CDC's Epi Info 7 as a library, without the screens, database code or HTML they were mixed into. C# now, with a Python version to follow. `EpiStats` is a working name.
+The statistical methods from CDC's Epi Info 7 as a library, without the screens, database code or HTML they were mixed into. C# now, with a Python version to follow.
 
-CDC stopped developing and supporting Epi Info in September 2025. This is an independent project, built with AI. It isn't connected to CDC, and CDC hasn't reviewed it.
+CDC stopped developing and supporting Epi Info in September 2025. This is an independent project, built with AI. It isn't connected to CDC, and CDC hasn't reviewed it. It's also separate from OpenEpi and from the R package EpiStats.
 
 ## What's in it
 
@@ -33,7 +33,7 @@ Undefined results are `NaN` and infinite ones are `Infinity`. Input that can't b
 - `cases.jsonl` and `twobytwo.csv`: answers worked out separately with exact whole-number arithmetic, SciPy, statsmodels and textbook formulas. `generate.py` writes the first.
 - `cdc.jsonl`: answers CDC published with Epi Info's own tests, at the tolerances CDC used.
 
-Run `dotnet test csharp/tests/EpiStats.Tests`.
+Run `dotnet test csharp/tests/OpenEpiStats.Tests`.
 
 Where Epi Info gives a different answer, `DIFFERENCES.md` says so and why.
 

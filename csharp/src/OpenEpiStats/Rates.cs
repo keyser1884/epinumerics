@@ -1,6 +1,6 @@
 using System;
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     /// <summary>Tail probabilities around an observed count. TwoTail is twice the smaller of AtMost and AtLeast.</summary>
     public sealed record CountProbabilities(double Below, double AtMost, double Exactly, double AtLeast, double Above, double TwoTail);

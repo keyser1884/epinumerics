@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     /// <summary>A 2x2 table: rows are exposed / not exposed, columns are ill / not ill.</summary>
     public readonly struct Table2x2

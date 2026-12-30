@@ -1,6 +1,6 @@
 using System;
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     /// <summary>MMWR epidemiological weeks: they start on Sunday, and week 1 is the first with at least four days in the year.</summary>
     public static class EpiWeek

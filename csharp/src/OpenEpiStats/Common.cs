@@ -2,7 +2,7 @@ using System;
 
 namespace System.Runtime.CompilerServices { internal static class IsExternalInit { } }
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     /// <summary>An estimate with its confidence limits. NaN means undefined; infinity means infinite.</summary>
     public sealed record Estimate(double Value, double Lower, double Upper);

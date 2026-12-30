@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     public sealed record RowsByColumnsResult(TestResult ChiSquare, double LowestExpected);
 

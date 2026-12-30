@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace EpiStats
+namespace OpenEpiStats
 {
     /// <summary>Quartiles average the two neighbouring values when a cut falls between them, as Epi Info does. Mode is the smallest of any ties.</summary>
     public sealed record Summary(double Count, double Sum, double Mean, double Variance, double StandardDeviation, double Minimum, double Q1, double Median, double Q3, double Maximum, double Mode);

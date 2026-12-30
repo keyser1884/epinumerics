@@ -4,6 +4,8 @@ The statistical methods from CDC's Epi Info 7 as a Python library, with a calcul
 
 CDC stopped developing and supporting Epi Info in September 2025. This is an independent project, built with AI. It isn't connected to CDC, and CDC hasn't reviewed it.
 
+**No epidemiologist has reviewed it yet.** The numbers have been checked against independent calculations, as described [below](#how-its-checked), but the choice of methods, the wording and the warnings need an expert's eye. If you can help, please [open an issue](https://github.com/keyser1884/epinumerics/issues).
+
 ```python
 import epinumerics as epi
 

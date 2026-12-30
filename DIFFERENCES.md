@@ -4,7 +4,7 @@ From the source published on GitHub, downloaded 30 December 2026.
 
 ## Confirmed by running Epi Info's code
 
-Inputs and output are in `evidence/`. The 2x2 table faults came from a separate comparison of 7,023 tables.
+Inputs and output are in `evidence/`. The 2x2 table faults came from running it on the 7,023 tables in `conformance/twobytwo-inputs.csv`.
 
 | Input | Epi Info's code | Correct | Cause |
 |---|---|---|---|
@@ -31,6 +31,9 @@ Inputs and output are in `evidence/`. The 2x2 table faults came from a separate 
 
 ## Different on purpose
 
+- The test of whether odds ratios agree (Breslow-Day-Tarone) counts only the groups that can show a difference. Groups where nobody was ill, for example, would otherwise hide a real one. Epi Info always uses the number of groups minus one.
+- A 2x2 table where everyone or no one was ill in each group has no limits for the risk difference. The formula would give limits of no width, however few people there were.
+- Proportions and risk differences are from 0 to 1, not percentages.
 - Fisher's test for larger tables is new code. Epi Info's appears to be a translation of FEXACT, whose terms I couldn't confirm.
 - Matched logistic regression handles any number of cases per set exactly.
 - Cox regression offers Efron's method for ties as well as Breslow's, which is still the default.

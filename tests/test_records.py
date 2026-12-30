@@ -74,6 +74,32 @@ def test_calculator_page_numbers():
     assert "above 0" in json.loads(app.run("two-by-two", "[[0,0],[1,5]]"))["error"]
 
 
+def page(name, values):
+    return json.loads(app.run(name, json.dumps(values)))
+
+
+def test_calculator_page_shows_crude_adjusted_and_each_group():
+    out = page("stratified", [[1, 9, 40, 40], [40, 40, 9, 1]])
+    rows = {r[0]: r[1] for r in out["tables"][0]["rows"]}
+    assert rows["Odds ratio, crude"] == pytest.approx(41 * 41 / 49 / 49) and rows["Odds ratio, adjusted (Mantel-Haenszel)"] == pytest.approx(1 / 9)
+    assert len(out["tables"][1]["rows"]) == 2 and "no clear evidence" in out["note"]
+    assert "Report each group separately" in page("stratified", [[20, 5, 5, 20], [5, 20, 20, 5], [0, 9, 0, 9]])["note"]
+    assert "zero counts" in page("stratified", [[5, 0, 0, 5], [0, 9, 0, 9]])["note"]
+
+
+def test_calculator_page_warnings():
+    survey = dict(pop=100, p=50, margin=5, deff=3, clusters=1)
+    out = page("survey", survey)
+    assert out["tables"][0]["rows"] == [["People", 100]] and "everyone" in out["note"]
+    assert "smaller margin" in page("survey", {**survey, "pop": 5000, "p": 2})["note"] and "design effect above 1" in page("survey", {**survey, "pop": 50000, "deff": 1, "clusters": 30})["note"]
+    assert "A count is 0" in page("two-by-two", [[10, 5], [0, 8]])["note"]
+    code = page("larger", (np.ones((8, 8), int) * 9).tolist())["code"]
+    assert "fisher" not in code
+    for name, values, words in [("binomial", dict(x=5, n=4, p=5), "Cases can’t"), ("proportion", dict(x=0, n=0), "Total people"), ("matched-pairs", dict(f=0, g=0), "At least one"), ("survey", {**survey, "deff": 0}, "Design effect"),
+                                ("two-groups", dict(p1=30, p2=100, ratio=1, power=80, conf=95), "Percentages"), ("stratified", [[0, 0, 0, 0], [1, 2, 3, 4]], "Group 1")]:
+        assert words in page(name, values)["error"]
+
+
 def test_fabric_notebook_runs():
     cells = json.loads((ROOT / "examples" / "fabric_notebook.ipynb").read_text(encoding="utf-8"))["cells"]
     shown, space = [], dict(display=lambda x: None)

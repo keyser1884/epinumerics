@@ -122,6 +122,12 @@ def cox(time, happened, terms, *, strata=None, weights=None, start=None, ties: s
         raise ValueError('ties must be "breslow" or "efron".')
     if not e.any():
         raise ValueError("There are no events.")
+    # Efron's method takes tied events one at a time, so with weights it needs to know how many there were
+    people = w if ties == "efron" else np.ones(n)
+    if (people != np.rint(people)).any():
+        raise ValueError('Weights must be whole numbers with ties="efron".')
+    if people[e].sum() > 1_000_000:
+        raise ValueError('There are too many events for ties="efron". Use "breslow".')
     same_length(n, strata, start)
     begin = None if start is None else numbers(start, "start")
     if begin is not None and not (begin < t).all():
@@ -147,7 +153,7 @@ def cox(time, happened, terms, *, strata=None, weights=None, start=None, ties: s
         if begin is not None:
             late = mine[np.argsort(-begin[mine], kind="stable")]
             risk.append((-1, late, np.searchsorted(-begin[late], -times, side="right")))  # not started before it
-        number = np.bincount(at)
+        number = np.bincount(at, people[died]).astype(np.intp)
         which = np.repeat(np.arange(len(times)), number)
         order = np.arange(len(which)) - np.repeat(np.cumsum(number) - number, number)
         fraction = order / number[which] if ties == "efron" else np.zeros(len(which))

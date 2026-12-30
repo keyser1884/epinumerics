@@ -22,13 +22,18 @@ th { font-weight: 600; text-align: left; } td, thead th { text-align: right; }
 input, select { padding: 0.55rem 0.7rem; font: inherit; color: inherit; background: #fff; border: 1px solid #6f8b88; border-radius: 0; }
 input { width: clamp(4.2rem, 11vw, 7.5rem); text-align: right; }
 input[aria-invalid='true'] { border: 2px solid #b3261e; }
-:focus-visible { outline: 3px solid #ff8560; outline-offset: 2px; }
-.scroll :focus-visible { outline-offset: -1px; }
+:focus-visible { outline: 3px solid #0b3b3a; outline-offset: 2px; }
+.scroll :focus-visible { outline-offset: -2px; }
 #message { min-height: 1.6em; margin: 1rem 0; font-weight: 600; max-width: 42rem; }
 #results { display: grid; gap: 2rem; max-width: 46rem; }
 .out { width: 100%; margin-top: 0.5rem; } .out th, .out td { padding: 0.45rem 0.4rem; border-bottom: 1px solid #cbd6d4; vertical-align: top; }
 .out th:first-child, .out td:first-child { padding-left: 0; } .out td { white-space: nowrap; }
-sup { font-size: 0.7em; line-height: 0; }
+.power { font-family: system-ui, sans-serif; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
+#loading { padding-block: 2rem; }
+#example { width: fit-content; margin: 0 0 1rem; padding-left: 0.75rem; border-left: 4px solid #ff8560; font-weight: 600; }
+#results section p { max-width: 42rem; margin: 0.4rem 0 0; }
 #code { margin-top: 2.25rem; max-width: 46rem; }
 pre { margin: 0.75rem 0; padding: 1rem 1.1rem; background: #e6efed; overflow-x: auto; font: 0.95rem/1.5 ui-monospace, Consolas, monospace; } pre code { font: inherit; }
 button { padding: 0; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
@@ -40,7 +45,12 @@ footer { max-width: 42rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1
   .layout { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-top: 1.5rem; }
   #menu { display: none; } #picker { display: grid; gap: 0.3rem; font-weight: 600; } select { width: 100%; }
   .out { font-size: 0.95rem; } .out thead th { font-size: 0.85rem; } .out th, .out td { padding-inline: 0.25rem; }
-  .entry { font-size: 0.95rem; } .entry th, .entry td { padding: 0.5rem 0.25rem; } .entry thead th { font-size: 0.85rem; } .entry tbody th { white-space: nowrap; } .entry th:first-child { padding-left: 0.6rem; }
-  .entry input { width: clamp(2.7rem, 12.5vw, 7.5rem); padding-inline: 0.35rem; }
+  .entry th, .entry td { padding: 0.5rem 0.25rem; } .entry thead th { font-size: 0.85rem; } .entry tbody th { font-size: 0.95rem; } .entry th:first-child { padding-left: 0.6rem; }
+  .entry input { width: 4.7rem; padding-inline: 0.4rem; }
   .fields { width: 100%; } .fields label { gap: 1rem; } .box { width: 8rem; }
+}
+@media print {
+  header p, nav, #code, #example, .buttons, footer { display: none; }
+  header { background: none; color: inherit; padding: 0; } .layout { display: block; padding: 0; } #results { display: block; }
+  #results section { break-inside: avoid; margin-top: 1.5rem; }
 }

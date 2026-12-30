@@ -1,0 +1,9 @@
+This page includes:
+
+Pyodide 314.0.8, Mozilla Public License 2.0. Source: https://github.com/pyodide/pyodide
+Python 3.14, Python Software Foundation License. Source: https://github.com/python/cpython
+NumPy 2.4.6 and SciPy 1.18.0, BSD 3-Clause License, with parts under other licences listed inside
+their .whl files in the py folder. Source: https://github.com/numpy/numpy, https://github.com/scipy/scipy
+Hanken Grotesk, SIL Open Font License 1.1. See font-LICENSE.txt.
+
+EpiNumerics itself is under the Apache License 2.0. See LICENSE.txt and NOTICE.txt.

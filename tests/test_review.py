@@ -153,7 +153,7 @@ def test_fits_give_no_warnings_and_weights_count_records(fit):
     n = 60
     x, y, s, t = rng.normal(0, 1, n), rng.random(n) < 0.4, rng.integers(0, 10, n), rng.exponential(5, n).round(1) + 0.1
     w = rng.integers(1, 4, n)
-    r = np.repeat(np.arange(n), w)
+    r = np.repeat(np.arange(n), np.asarray(w, np.intp))
     run = dict(logistic=lambda i, **k: epi.logistic(y[i], [N("x", x[i])], **k), log_binomial=lambda i, **k: epi.log_binomial(y[i], [N("x", x[i] / 10)], **k),
                linear=lambda i, **k: epi.linear(t[i], [N("x", x[i])], **k), cox=lambda i, **k: epi.cox(t[i], y[i], [N("x", x[i])], **k), matched=lambda i, **k: epi.matched(y[i], [N("x", x[i])], s[i], **k))[fit]
     with warnings.catch_warnings():
@@ -177,7 +177,7 @@ def test_boundary_and_nearly_perfect_predictions_are_refused():
 
 def test_survival_weights_count_records_and_median_is_the_first_time():
     t, e, g, w = np.array([2, 4, 4, 6, 7, 9, 3, 5]), np.array([1, 1, 0, 1, 1, 0, 1, 1]), np.array(list("aabbabab")), np.array([1, 2, 1, 3, 1, 1, 2, 1])
-    r = np.repeat(np.arange(8), w)
+    r = np.repeat(np.arange(8), np.asarray(w, np.intp))
     assert [p.survival for c in epi.kaplan_meier(t, e, g, weights=w) for p in c.points] == pytest.approx([p.survival for c in epi.kaplan_meier(t[r], e[r], g[r]) for p in c.points])
     a, b = epi.compare_survival(t, e, g, weights=w), epi.compare_survival(t[r], e[r], g[r])
     assert a.log_rank == pytest.approx(b.log_rank) and a.wilcoxon == pytest.approx(b.wilcoxon)
@@ -219,7 +219,7 @@ def test_survey_extras():
     lambda: epi.cochran_q([[1, pd.NA], [0, 1]]), lambda: epi.chi_square([[1, pd.NA], [3, 4]]), lambda: epi.compare_survival([1, 2], [1, 1], None), lambda: epi.matched([1, 0], [N("x", [1, 2])], None),
     lambda: epi.cross_tabulate([(1, 2), (3, 4)], [1, 2]), lambda: epi.frequency_limits(5, 3), lambda: sample_size.odds_ratio_from_risk_ratio(3, 0.5), lambda: sample_size.odds_ratio_from_proportions(1, 0.5),
     lambda: sample_size.risk_ratio_from_odds_ratio(2, 0), lambda: sample_size.population_survey(100, 0.5, 0.05, clusters=1.5), lambda: growth.measurement_at(8, -1.6, 16.5, 0.08), lambda: growth.measurement_at(5, -1, 10, 0.2),
-    lambda: epi.epi_week("soon"), lambda: epi.epi_week(pd.NaT), lambda: epi.epi_week(np.datetime64("NaT")), lambda: epi.logistic([1, 0, 1], [N("x", [1, 2, 3])], weights=[1, 1]), lambda: epi.logistic([1, 0, 1], [N("x", [1, 2, 3])], weights=[1, 0, 1]),
+    lambda: epi.epi_week("soon"), lambda: epi.epi_week(pd.NaT), lambda: epi.epi_week(np.datetime64("NaT", "D")), lambda: epi.logistic([1, 0, 1], [N("x", [1, 2, 3])], weights=[1, 1]), lambda: epi.logistic([1, 0, 1], [N("x", [1, 2, 3])], weights=[1, 0, 1]),
 ])
 def test_unusable_input_raises_value_error(run):
     with pytest.raises(ValueError):
@@ -273,3 +273,52 @@ def test_public_names():
     for run in (lambda: epi.logistic([0, 1], [], None), lambda: epi.exact_proportion(1, 2, 0.9)):  # options must be named
         with pytest.raises(TypeError):
             run()
+
+
+@pytest.mark.parametrize("ties", ["breslow", "efron"])
+def test_cox_weights_count_records(ties):
+    rng = np.random.default_rng(5)
+    t, e, x, w = rng.integers(1, 9, 30), rng.random(30) < 0.7, rng.normal(size=30), rng.integers(1, 5, 30)
+    r = np.repeat(np.arange(30), np.asarray(w, np.intp))
+    short = epi.cox(t, e, [epi.numeric("x", x)], weights=w, ties=ties)
+    long = epi.cox(t[r], e[r], [epi.numeric("x", x[r])], ties=ties)
+    assert short.log_likelihood == pytest.approx(long.log_likelihood, rel=1e-9)
+    assert tuple(short.coefficients[0].value) == pytest.approx(tuple(long.coefficients[0].value), rel=1e-6)
+
+
+def test_risk_ratio_model_refuses_a_fit_at_100_percent():
+    with pytest.raises(epi.ModelError, match="risk of 100%"):
+        epi.log_binomial([1, 1, 1, 1, 0, 1, 0, 1, 0, 1], [epi.numeric("x", [3, 3, 2, 1, 1, 3, 1, 3, 0, 0])])
+
+
+def test_survey_table_leaves_out_rows_with_no_weight():
+    design = epi.SurveyDesign(6, weights=[1, 2, 1, 2, 0, 0])
+    assert {c.row for c in epi.survey_table(design, ["a", "a", "b", "b", "c", "c"], ["y", "n"] * 3)} == {"a", "b"}
+
+
+def test_fisher_does_not_count_a_slightly_more_likely_table():
+    from fractions import Fraction
+    from math import comb
+    # With these margins one table is 1.0005 times as likely as the observed one, so it mustn't be counted
+    ways = [comb(14, k) * comb(35, 15 - k) for k in range(15)]
+    expected = float(Fraction(sum(v for v in ways if v <= ways[0]), sum(ways)))
+    assert any(1 < v / ways[0] < 1.001 for v in ways)
+    assert epi.two_by_two(0, 14, 15, 20).fisher_two_tail == pytest.approx(expected, rel=1e-10)
+
+
+def test_fisher_limit_counts_all_the_work():
+    table = [[20, 15, 12], [11, 18, 14], [13, 16, 19]]
+    epi.fisher_exact(table, max_steps=2_700_000)
+    with pytest.raises(epi.TooLargeError):
+        epi.fisher_exact(table, max_steps=2_600_000)
+
+
+@pytest.mark.parametrize("weight", [0, -1])
+def test_count_weights_must_be_above_zero(weight):
+    with pytest.raises(ValueError, match="weight above 0"):
+        epi.logistic([0, 1, 0, 1], [epi.numeric("x", [1, 2, 3, 2])], weights=[1, 1, 1, weight])
+
+
+def test_efron_needs_whole_weights():
+    with pytest.raises(ValueError, match="whole numbers"):
+        epi.cox([1, 2, 3], [1, 1, 0], [N("x", [1, 2, 1])], weights=[1, 1.5, 1], ties="efron")

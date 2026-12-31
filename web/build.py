@@ -75,7 +75,8 @@ next(dist.glob("*.whl")).rename(dist / "epinumerics.whl")
 for path in files:
     shutil.copy(path, dist / "py")
 pages()
-for name in ("style.css", "page.js", "worker.js", "app.py", "calculators.json", "font.woff2", "font-LICENSE.txt", "THIRD-PARTY.txt", "_headers"):
+# The google file proves to Google Search Console who owns the site. It has to stay
+for name in ("google035d686e33b1f4fb.html", "style.css", "page.js", "worker.js", "app.py", "calculators.json", "font.woff2", "font-LICENSE.txt", "THIRD-PARTY.txt", "_headers"):
     shutil.copy(web / name, dist)
 shutil.copy(web.parent / "LICENSE", dist / "LICENSE.txt")
 shutil.copy(web.parent / "NOTICE", dist / "NOTICE.txt")

@@ -1,4 +1,4 @@
-const calculators = await (await fetch('calculators.json')).json()
+const calculators = await (await fetch('/calculators.json')).json()
 
 const $ = (id) => document.getElementById(id)
 const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e }
@@ -26,9 +26,10 @@ const show = {
 }
 const cell = (x, kind) => (x === null ? [] : x === 'undefined' ? ['Undefined'] : x === 'infinite' ? ['Infinite'] : show[kind](x))
 
+const home = 'Epi Info and StatCalc calculators in a browser | EpiNumerics'
 let current, state, timer, slow, asked = 0, ready = false, failed = false, waiting = 'Getting the calculators ready. The first visit downloads about 30 MB. You can enter your numbers while you wait.'
 const saved = {}
-const worker = new Worker('worker.js', { type: 'module' })
+const worker = new Worker('/worker.js', { type: 'module' })
 worker.onmessage = ({ data }) => {
   if (data.ready) { ready = true; clearTimeout(slow); $('version').textContent = `EpiNumerics ${data.version}. `; return calculate() }
   if (data.failed) { failed = true; console.error(data.failed); return calculate() }
@@ -158,12 +159,15 @@ function draw() {
 }
 
 function open() {
-  current = calculators.find((c) => `#${c.id}` === location.hash) ?? calculators[0]
-  document.title = `${current.name} – EpiNumerics`
+  const here = calculators.find((c) => location.pathname.startsWith(`/${c.id}`))
+  current = here ?? calculators[0]
+  document.title = here ? `${here.title} | EpiNumerics` : home
   $('name').textContent = current.name
   $('help').textContent = current.help
+  $('statcalc').textContent = `In StatCalc: ${current.statcalc}.`
+  $('statcalc').hidden = !current.statcalc
   $('pick').value = current.id
-  document.querySelectorAll('nav a').forEach((a) => (a.hash === `#${current.id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  document.querySelectorAll('nav a').forEach((a) => (a.pathname === `/${current.id}/` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   // What was typed is kept while moving between calculators
   state = saved[current.id] ??= { example: true, rows: [], columns: [], ...(current.grid ? { grid: structuredClone(current.grid.values) } : { fields: current.fields.map((f) => f.value) }) }
   $('example').hidden = !state.example
@@ -171,19 +175,23 @@ function open() {
   calculate()
 }
 
-for (const group of new Set(calculators.map((c) => c.group))) {
-  const mine = calculators.filter((c) => c.group === group)
-  $('menu').append(make('h2', { textContent: group }), make('ul', {}, ...mine.map((c) => make('li', {}, make('a', { href: `#${c.id}`, textContent: c.name })))))
-  $('pick').append(make('optgroup', { label: group }, ...mine.map((c) => make('option', { value: c.id, textContent: c.name }))))
-}
-$('pick').addEventListener('change', (e) => { location.hash = e.target.value })
+// Every calculator has its own address, but moving between them keeps this page, so Python isn't loaded again
+const go = (id) => { if (location.pathname !== `/${id}/`) history.pushState(null, '', `/${id}/`); clearTimeout(timer); open() }
+$('pick').addEventListener('change', (e) => go(e.target.value))
+$('menu').addEventListener('click', (e) => {
+  const a = e.target.closest('a')
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  go(a.pathname.replaceAll('/', ''))
+})
 $('form').addEventListener('input', () => { edited(); asked++; $('message').textContent = ''; clearResults(); clearTimeout(timer); timer = setTimeout(calculate, 250) })
 $('form').addEventListener('focusin', (e) => { if (e.target.matches('input')) e.target.select() })
 $('form').addEventListener('submit', (e) => e.preventDefault())
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('python').textContent); $('copy').textContent = 'Copied' } catch { getSelection().selectAllChildren($('python')); $('copy').textContent = 'Selected. Press Ctrl+C' }
 })
-addEventListener('hashchange', () => { clearTimeout(timer); open() })
+addEventListener('popstate', () => { clearTimeout(timer); open() })
 $('loading').remove()
-$('app').hidden = false
+// Addresses used to look like /#two-by-two
+if (calculators.some((c) => `#${c.id}` === location.hash)) history.replaceState(null, '', `/${location.hash.slice(1)}/`)
 open()

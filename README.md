@@ -109,7 +109,7 @@ The survival curves Epi Info draws from a Cox model haven't been carried over.
 
 ## Calculator page
 
-[epinumerics.netlify.app](https://epinumerics.netlify.app) has ten of the calculators on one page. Its source is in `web/`. The calculations run in the browser using [Pyodide](https://pyodide.org), so the numbers entered aren't sent anywhere. `python web/build.py` builds the page in `web/dist` for any static host that lets you set headers. It needs the `build` package. The first visit downloads about 30 MB.
+[epinumerics.netlify.app](https://epinumerics.netlify.app) has ten of the calculators, each on its own page. Its source is in `web/`. The calculations run in the browser using [Pyodide](https://pyodide.org), so the numbers entered aren't sent anywhere. `python web/build.py` builds the page in `web/dist` for any static host that lets you set headers. It needs the `build` package. The first visit downloads about 30 MB.
 
 ## Licence
 

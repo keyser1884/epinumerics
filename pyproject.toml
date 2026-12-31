@@ -11,7 +11,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10"]
-keywords = ["epidemiology", "statistics", "public health", "Epi Info", "StatCalc"]
+keywords = ["epidemiology", "statistics", "public health", "Epi Info", "StatCalc", "biostatistics", "odds ratio", "Mantel-Haenszel", "outbreak investigation"]
 classifiers = ["Development Status :: 3 - Alpha", "Intended Audience :: Healthcare Industry", "Intended Audience :: Science/Research", "Programming Language :: Python :: 3", "Topic :: Scientific/Engineering :: Medical Science Apps."]
 
 [project.optional-dependencies]
@@ -19,6 +19,7 @@ pandas = ["pandas>=1.5"]
 test = ["pytest>=8", "pandas>=1.5"]
 
 [project.urls]
+Calculators = "https://epinumerics.netlify.app"
 Source = "https://github.com/keyser1884/epinumerics"
 "Differences from Epi Info" = "https://github.com/keyser1884/epinumerics/blob/main/DIFFERENCES.md"
 

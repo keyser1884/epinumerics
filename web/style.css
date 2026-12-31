@@ -12,7 +12,9 @@ nav ul { list-style: none; margin: 0; padding: 0; }
 nav a { display: block; padding: 0.35rem 0.75rem; margin-left: -0.75rem; text-decoration: none; }
 nav a:hover { text-decoration: underline; text-underline-offset: 0.2em; } nav a[aria-current] { background: #e6efed; font-weight: 600; }
 #picker { display: none; }
-#help { max-width: 40rem; margin: 0.6rem 0 1.5rem; }
+#help { max-width: 40rem; margin: 0.6rem 0 0; }
+#statcalc { margin: 0.4rem 0 0; color: #4b6160; }
+#form { margin-top: 1.5rem; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { font-weight: 600; text-align: left; } td, thead th { text-align: right; }
 .scroll { overflow-x: auto; }
@@ -31,8 +33,7 @@ input[aria-invalid='true'] { border: 2px solid #b3261e; }
 .power { font-family: system-ui, sans-serif; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
-#loading { padding-block: 2rem; }
-#example { width: fit-content; margin: 0 0 1rem; padding-left: 0.75rem; border-left: 4px solid #ff8560; font-weight: 600; }
+#example { width: fit-content; margin: 1.5rem 0 -0.5rem; padding-left: 0.75rem; border-left: 4px solid #ff8560; font-weight: 600; }
 #results section p { max-width: 42rem; margin: 0.4rem 0 0; }
 #code { margin-top: 2.25rem; max-width: 46rem; }
 pre { margin: 0.75rem 0; padding: 1rem 1.1rem; background: #e6efed; overflow-x: auto; font: 0.95rem/1.5 ui-monospace, Consolas, monospace; } pre code { font: inherit; }

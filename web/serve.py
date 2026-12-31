@@ -18,4 +18,5 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+ThreadingHTTPServer.request_queue_size = 128  # the default of 5 drops connections when several browsers open at once
 ThreadingHTTPServer(("", int(sys.argv[1]) if len(sys.argv) > 1 else 4178), partial(Handler, directory=dist)).serve_forever()

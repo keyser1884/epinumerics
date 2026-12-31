@@ -6,7 +6,11 @@ It isn't a replacement for Epi Info as a whole. There are no forms, data entry, 
 
 ## Status
 
-Version 0.1. The results have been checked against independent calculations, but no epidemiologist has reviewed the library yet, so please don't rely on it for real decisions. Much of the code was written with AI. If you can review it, or you find a mistake, please [open an issue](https://github.com/keyser1884/epinumerics/issues).
+The methods are those of Epi Info, which was developed by epidemiologists at CDC. This project converts them to Python and corrects the errors found along the way. AI tools were used in the conversion and testing.
+
+The library has been thoroughly tested. Its results are checked against more than 8,000 independently calculated cases and CDC's own published test results, and CDC's original code was run for comparison. See [Testing](#testing) and [Differences from Epi Info](#differences-from-epi-info).
+
+It will stay below version 1.0.0 until it has been independently verified by epidemiologists. If you can help with that, or you find a mistake, please [open an issue](https://github.com/keyser1884/epinumerics/issues).
 
 This is an independent project. It has no connection with CDC, and CDC hasn't reviewed it.
 

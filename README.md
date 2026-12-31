@@ -16,10 +16,10 @@ This is an independent project. It has no connection with CDC, and CDC hasn't re
 
 ## Installation
 
-It needs Python 3.10 or later, NumPy and SciPy. It isn't on PyPI yet, so install it from GitHub:
+It needs Python 3.10 or later, NumPy and SciPy.
 
 ```
-pip install git+https://github.com/keyser1884/epinumerics
+pip install epinumerics
 ```
 
 ## Use

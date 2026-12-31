@@ -25,7 +25,8 @@ def count_strata(exposed, ill, strata) -> dict[object, tuple[int, int, int, int]
     x, y = flags(exposed, "exposed"), flags(ill, "ill")
     same_length(len(x), y, strata)
     code, names = labels(strata, "strata")
-    return {name: count_two_by_two(x[code == i], y[code == i]) for i, name in enumerate(names)}
+    counts = np.bincount(4 * code + 2 * ~x + ~y, minlength=4 * len(names)).reshape(-1, 4)
+    return {name: tuple(row) for name, row in zip(names, counts.tolist())}
 
 
 def _entry(v) -> dict:

@@ -9,7 +9,7 @@ import numpy as np
 from scipy import stats
 from scipy.special import expit
 
-from ._common import Estimate, ModelError, TestResult, exponential, flags, frequencies, inside, labels, numbers, same_length, t_quantile
+from ._common import Estimate, ModelError, TestResult, TooLargeError, exponential, flags, frequencies, inside, labels, numbers, same_length, t_quantile
 
 CONSTANT = "CONSTANT"
 
@@ -328,35 +328,60 @@ def matched(outcome, terms, sets, *, confidence: float = 0.95) -> RatioModel:
     x, names = _design(terms, len(y), False)
     if len(y):
         x = x - x.mean(0)
-    order = np.argsort(codes, kind="stable")
-    groups = [g for g in np.split(order, np.flatnonzero(np.diff(codes[order])) + 1) if 0 < y[g].sum() < len(g)]
-    if not groups:
-        raise ValueError("No matched set has both a case and a control.")
     p = len(names)
+    # Sets of the same size with the same number of cases are worked out together
+    order = np.lexsort((~y, codes))  # cases first in each set
+    size, cases = np.bincount(codes), np.bincount(codes, y).astype(np.intp)
+    first = np.cumsum(size) - size
+    says = (cases > 0) & (cases < size)
+    if not says.any():
+        raise ValueError("No matched set has both a case and a control.")
+    if (size[says] * np.minimum(cases, size - cases)[says].astype(float)).sum() * (1 + p + p * p) > 1e9:
+        raise TooLargeError("The matched sets are too large. For sets this size, logistic with the set as a categorical variable gives nearly the same answer.")
+    batches = []
+    for m, d in np.unique(np.column_stack([size, cases])[says], axis=0).tolist():
+        starts = first[says & (size == m) & (cases == d)]
+        together = max(1, 10_000_000 // (m * (d + 1) * (1 + p) ** 2))
+        batches += [(order[starts[i:i + together, None] + np.arange(m)], m, d) for i in range(0, len(starts), together)]
 
     def f(b):
         log, u, info = 0.0, np.zeros(p), np.zeros((p, p))
-        for g in groups:
-            z, d = x[g], int(y[g].sum())
+        for who, m, d in batches:
+            z = x[who]
             e = z @ b
-            e = e - np.sort(e)[-d:].mean()  # so the likeliest way of picking d people has weight 1, however extreme the values
-            # s[k] sums over every way of picking k people; s1 and s2 are its first and second derivatives
-            s, s1, s2, scale = np.zeros(d + 1), np.zeros((d + 1, p)), np.zeros((d + 1, p, p)), 0.0
-            s[0] = 1
-            for t, v in zip(np.exp(e), z):
-                cross = s1[:-1, :, None] * v
-                s2[1:] += t * (s2[:-1] + cross + cross.transpose(0, 2, 1) + s[:-1, None, None] * np.outer(v, v))
-                s1[1:] += t * (s1[:-1] + s[:-1, None] * v)
-                s[1:] += t * s[:-1]
-                big = s.max()
-                if big > 1e100:
-                    s, s1, s2, scale = s / big, s1 / big, s2 / big, scale + math.log(big)
-            if not s[d] > 0:  # too small to hold, so this step is far too long
+            log += float(e[:, :d].sum())
+            u += z[:, :d].sum((0, 1))
+            # Choosing the cases is the same as choosing the controls with every sign reversed, so work with whichever are fewer
+            if d > m - d:
+                log -= float(e.sum())
+                u -= z.sum((0, 1))
+                z, e, d = -z, -e, m - d
+            top = np.partition(e, m - d, axis=1)[:, m - d:].mean(1)
+            log -= d * float(top.sum())
+            e = np.exp(e - top[:, None])  # so the likeliest way of picking d people has weight 1, however extreme the values
+            # s[:, k] sums over every way of picking k people; s1 and s2 are its first and second derivatives
+            sets = len(z)
+            s, s1, s2 = np.zeros((sets, d + 1)), np.zeros((sets, d + 1, p)), np.zeros((sets, d + 1, p, p))
+            s[:, 0] = 1
+            for i in range(m):
+                low, high = max(0, d - m + i), min(i + 1, d)  # the rest can't affect the answer
+                t, v = e[:, i, None], z[:, i, None]
+                a, a1, a2 = s[:, low:high], s1[:, low:high], s2[:, low:high]
+                cross = a1[..., None] * v[..., None, :]
+                s2[:, low + 1:high + 1] += t[..., None, None] * (a2 + cross + cross.swapaxes(2, 3) + a[..., None, None] * (v[..., None] * v[..., None, :]))
+                s1[:, low + 1:high + 1] += t[..., None] * (a1 + a[..., None] * v)
+                s[:, low + 1:high + 1] += t * a
+                big = s.max(1)
+                if (big > 1e100).any():
+                    big = np.where(big > 1e100, big, 1.0)
+                    s, s1, s2 = s / big[:, None], s1 / big[:, None, None], s2 / big[:, None, None, None]
+                    log -= float(np.log(big).sum())
+            if not (s[:, d] > 0).all():  # too small to hold, so this step is far too long
                 return math.nan, None, None
-            mean = s1[d] / s[d]
-            log += float(e[y[g]].sum()) - math.log(s[d]) - scale
-            u += z[y[g]].sum(0) - mean
-            info += s2[d] / s[d] - np.outer(mean, mean)
+            mean = s1[:, d] / s[:, d, None]
+            log -= float(np.log(s[:, d]).sum())
+            u -= mean.sum(0)
+            info += (s2[:, d] / s[:, d, None, None]).sum(0) - mean.T @ mean
         return log, u, info
 
     return _fit(names, np.zeros(p), f, None, confidence)

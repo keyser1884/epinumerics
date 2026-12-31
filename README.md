@@ -58,6 +58,22 @@ Lists, NumPy arrays and pandas columns all work. Undefined results are `nan` and
 
 Not carried over: the survival curves Epi Info draws from a Cox model, and its arm-circumference z-scores, which nothing in Epi Info uses.
 
+## Large data
+
+Time and memory grow in step with the number of records. On a desktop PC with 16 GB of memory, on made-up data:
+
+| | 1 million records | 10 million records |
+|---|---|---|
+| Count a line list and analyse the 2x2 table | under 1 second | 3 seconds |
+| Logistic regression, 3 variables | 2 seconds | 20 seconds |
+| Kaplan-Meier by day, 5 groups | under 1 second | 3 seconds |
+| Cox regression, 2 variables | 3 seconds | 35 seconds |
+| Survey means, 5 groups | 2 seconds | 25 seconds |
+
+The library works in the memory of one computer. For more records than that, count identical ones first, as the Fabric notebook shows, and pass the counts as weights.
+
+Two exact methods have limits, because their work grows faster than the data. Fisher's test for tables larger than 2x2 is described above. Matched regression refuses sets of many thousands, where `logistic` with the set as a categorical variable gives nearly the same answer.
+
 ## How it's checked
 
 `conformance/` holds inputs and expected answers as plain data, so a version in any language can be tested against the same files.

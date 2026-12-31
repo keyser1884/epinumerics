@@ -28,7 +28,7 @@ def test_says_so_when_a_model_has_no_answer(why, run):
 
 @pytest.mark.parametrize("run", [
     lambda: epi.two_by_two(-1, 2, 3, 4), lambda: epi.two_by_two(1.5, 2, 3, 4), lambda: epi.two_by_two(math.nan, 2, 3, 4), lambda: epi.two_by_two(0, 0, 3, 4),
-    lambda: epi.two_by_two(10**6, 1, 1, 1), lambda: epi.stratified([(1, 2, 3, 4)]), lambda: epi.binomial(5, 4, 0.5), lambda: epi.poisson(3, -1), lambda: epi.exact_proportion(0, 0),
+    lambda: epi.two_by_two(10**7, 10**7, 10**7, 10**7), lambda: epi.stratified([(1, 2, 3, 4)]), lambda: epi.binomial(5, 4, 0.5), lambda: epi.poisson(3, -1), lambda: epi.exact_proportion(0, 0),
     lambda: sample_size.two_groups(0.2, 0.2), lambda: epi.describe([1, math.nan]), lambda: epi.describe([]), lambda: epi.compare([[1, 2]]), lambda: epi.SurveyDesign(2, weights=[1, -1]),
     lambda: epi.logistic([1, 0, None], num(1, 2, 3)), lambda: epi.logistic([1, 0, 2], num(1, 2, 3)), lambda: epi.logistic([1, 1, 1], num(1, 2, 3)), lambda: epi.logistic([1, 0], num(1, 2, 3)),
     lambda: epi.categorical("x", ["a", None, "b"]), lambda: epi.categorical("x", ["a", "b"], reference="c"), lambda: epi.cox([1, 2], [1, 1], num(1, 2), start=[1, 0]),

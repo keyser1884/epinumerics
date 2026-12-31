@@ -12,7 +12,7 @@ from scipy.special import gammaln
 from ._common import Z95, Estimate, TestResult, TooLargeError, chi_square_result, count, labels, log_limits, numbers, ratio
 from .rates import exact_proportion
 
-MAX_EXACT_TOTAL = 1_000_000
+MAX_EXACT = 10_000_000  # possible values of cell a, which is the smallest row or column total
 
 
 @dataclass(frozen=True)
@@ -79,20 +79,23 @@ class _ConditionalOdds:
 
     def __init__(self, log_weights: np.ndarray, observed: int):
         self.w, self.k, self.last = log_weights, observed, len(log_weights) - 1
-        self.i = np.arange(len(log_weights), dtype=float)
+        known = np.flatnonzero(log_weights > -math.inf)
+        self.first, self.final = int(known[0]), int(known[-1])
 
     @classmethod
     def one(cls, a, b, c, d) -> _ConditionalOdds:
         n1, n0, m1 = a + b, c + d, a + c
         low, high = max(0, m1 - n0), min(m1, n1)
+        if high - low > MAX_EXACT:
+            raise TooLargeError("This is too large. At least one row or column must total 10,000,000 or less.")
         x = np.arange(low + 1, high + 1, dtype=float)
         steps = np.log((n1 - x + 1) / x * ((m1 - x + 1) / (n0 - m1 + x)))
         return cls(np.concatenate([[0.0], np.cumsum(steps)]), int(a - low))
 
     @classmethod
     def several(cls, tables) -> _ConditionalOdds:
-        if sum(sum(t) for t in tables) > MAX_EXACT_TOTAL:
-            raise TooLargeError("The tables must have 1,000,000 people or fewer between them.")
+        if sum(min(a + b, c + d, a + c, b + d) for a, b, c, d in tables) > MAX_EXACT:
+            raise TooLargeError("These tables are too large. The smallest row or column totals must add up to 10,000,000 or less.")
         parts = [cls.one(*t) for t in tables]
         if not parts:
             return cls(np.zeros(1), 0)
@@ -103,25 +106,47 @@ class _ConditionalOdds:
             return cls(np.zeros(1), 0)
         # Work at the odds ratio where the expected total equals the observed one. Everything the limits need is then near the peak.
         target = min(max(k, 0.5), last - 0.5)
-        tilt = _root(lambda t: sum(p.mean(t) for p in parts) - target)
+        tilt = _root(lambda t: math.fsum(p.mean(t) for p in parts) - target)
         # Chances below 1e-100 of the largest are left out. They are too far from the peak to affect any result
-        total, start = np.ones(1), 0
-        for p in parts:
-            chances = p.chances(tilt)
-            near = np.flatnonzero(chances > 1e-100 * chances.max())
-            total, start = np.convolve(total, chances[near[0]:near[-1] + 1]), start + near[0]
+        def near(chances, start=0):
+            keep = np.flatnonzero(chances > 1e-100 * chances.max())
+            return chances[keep[0]:keep[-1] + 1], start + keep[0]
+
+        # Combined in pairs, then pairs of pairs, which is far quicker for many tables than adding them one at a time
+        sums = [near(*p.chances(tilt)) for p in parts]
+        while len(sums) > 1:
+            sums = [near(np.convolve(x[0], y[0]), x[1] + y[1]) for x, y in zip(sums[::2], sums[1::2])] + (sums[-1:] if len(sums) % 2 else [])
+        total, start = sums[0]
         weights = np.full(last + 1, -math.inf)
         with np.errstate(divide="ignore"):
             weights[start:start + len(total)] = np.log(total) - np.arange(start, start + len(total)) * tilt
         return cls(weights, k)
 
-    def chances(self, t: float) -> np.ndarray:
-        v = self.w + self.i * t
+    def chances(self, t: float) -> tuple[np.ndarray, int]:
+        """The chance of each value at log odds ratio t, and the first value. Leaves out those too small for a computer to hold.
+
+        The weights rise to one peak and then fall, so both ends are found by halving. In a large table that skips nearly all of it.
+        """
+        w = self.w
+
+        def where(low: int, high: int, true) -> int:
+            """The first position where true holds, or high."""
+            while low < high:
+                middle = (low + high) // 2
+                low, high = (low, middle) if true(middle) else (middle + 1, high)
+            return low
+
+        peak = where(self.first, self.final, lambda i: w[i + 1] - w[i] + t <= 0)
+        floor = w[peak] - 750
+        low = where(self.first, peak, lambda i: w[i] + (i - peak) * t > floor)
+        high = where(peak, self.final, lambda i: w[i + 1] + (i + 1 - peak) * t < floor)
+        v = w[low:high + 1] + np.arange(low - peak, high + 1 - peak) * t
         v = np.exp(v - v.max())
-        return v / v.sum()
+        return v / v.sum(), low
 
     def mean(self, t: float) -> float:
-        return float(self.chances(t) @ self.i)
+        p, low = self.chances(t)
+        return low + float(p @ np.arange(len(p)))
 
     def estimate(self, share: float) -> Estimate:
         """share is 1 for Fisher limits and 0.5 for mid-P."""
@@ -130,8 +155,9 @@ class _ConditionalOdds:
             return Estimate(math.nan, 0.0, math.inf)
 
         def tail(t: float, up: bool) -> float:
-            p = self.chances(t)
-            return float((p[k + 1:] if up else p[:k]).sum() + share * p[k])
+            p, low = self.chances(t)
+            here = k - low
+            return float((p[max(0, here + 1):] if up else p[:max(0, here)]).sum() + (share * p[here] if 0 <= here < len(p) else 0))
 
         return Estimate(
             0.0 if k == 0 else math.inf if k == self.last else math.exp(_root(lambda t: self.mean(t) - k)),
@@ -141,11 +167,11 @@ class _ConditionalOdds:
 
     def against_one(self) -> tuple[float, float, float]:
         """One-tailed and two-tailed Fisher p-values and mid-P."""
-        v = np.exp(self.w - self.w.max())
-        total, k = v.sum(), self.k
-        smaller = min(v[: k + 1].sum(), v[k:].sum()) / total
-        same = self.w <= self.w[k] + math.log(1.000001)  # tables this close in probability count as equally likely
-        return min(1.0, float(smaller)), min(1.0, float(v[same].sum() / total)), float(smaller - v[k] / total / 2)
+        p, low = self.chances(0)
+        here = self.k - low
+        smaller = min(p[:max(0, here + 1)].sum(), p[max(0, here):].sum())
+        same = self.w[low:low + len(p)] <= self.w[self.k] + math.log(1.000001)  # tables this close in probability count as equally likely
+        return min(1.0, float(smaller)), min(1.0, float(p[same].sum())), float(smaller - (p[here] if 0 <= here < len(p) else 0) / 2)
 
 
 def _root(f) -> float:
@@ -168,8 +194,6 @@ def two_by_two(a, b, c, d) -> TwoByTwo:
     n = n1 + n0
     if 0 in (n1, n0, m1, m0):
         raise ValueError("Every row and column needs a total above 0.")
-    if n > MAX_EXACT_TOTAL:
-        raise TooLargeError("The total must be 1,000,000 or less.")
     r1, r0 = a / n1, c / n0
     diff, se = r1 - r0, math.sqrt(r1 * (1 - r1) / n1 + r0 * (1 - r0) / n0)
     cross = abs(a * d - b * c)

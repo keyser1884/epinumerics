@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from ._common import TestResult, chi_square_result, flags, frequencies, labels, numbers, same_length
+from ._common import TestResult, TooLargeError, chi_square_result, flags, frequencies, labels, numbers, same_length
 from .regression import RatioModel, _design, _fit, _inverse
 
 
@@ -123,11 +123,13 @@ def cox(time, happened, terms, *, strata=None, weights=None, start=None, ties: s
     if not e.any():
         raise ValueError("There are no events.")
     # Efron's method takes tied events one at a time, so with weights it needs to know how many there were
-    people = w if ties == "efron" else np.ones(n)
-    if (people != np.rint(people)).any():
-        raise ValueError('Weights must be whole numbers with ties="efron".')
-    if people[e].sum() > 1_000_000:
-        raise ValueError('There are too many events for ties="efron". Use "breslow".')
+    people = np.ones(n)
+    if ties == "efron":
+        people = w
+        if (people != np.rint(people)).any():
+            raise ValueError('Weights must be whole numbers with ties="efron".')
+        if people[e].sum() > 10_000_000:
+            raise TooLargeError('There are too many events for ties="efron". Use "breslow".')
     same_length(n, strata, start)
     begin = None if start is None else numbers(start, "start")
     if begin is not None and not (begin < t).all():
@@ -164,30 +166,41 @@ def cox(time, happened, terms, *, strata=None, weights=None, start=None, ties: s
         top = score.max()
         r = w * np.exp(score - top)
 
-        def powers(r, x):
-            return np.column_stack([r, r[:, None] * x, (r[:, None, None] * x[:, :, None] * x[:, None, :]).reshape(len(r), -1)])
-
-        parts = powers(r, x)
+        weighted = r[:, None] * x
         log, u, info = 0.0, np.zeros(p), np.zeros((p, p))
         for died, at, times, at_risk, risk, which, fraction, share in plan:
-            total, scale = np.zeros((len(times), parts.shape[1])), np.zeros(len(times))
-            for sign, order, upto in risk:
-                total += sign * np.vstack([np.zeros(parts.shape[1]), parts[order].cumsum(0)])[upto]
-            tied = np.zeros_like(total)
-            np.add.at(tied, at, parts[died])
+            scale, direct = np.zeros(len(times)), {}
+
+            def sums(columns, own):
+                """Totals over those at risk at each event, taking away a share of the tied events for Efron's method."""
+                total = np.zeros((len(times), columns.shape[1]))
+                for sign, order, upto in risk:
+                    total += sign * np.vstack([np.zeros(columns.shape[1]), columns[order].cumsum(0)])[upto]
+                for i, (who, share_of, dying) in direct.items():
+                    total[i] = own(share_of, who).sum(0)
+                if ties == "breslow":
+                    return total[which]
+                tied = np.zeros_like(total)
+                np.add.at(tied, at, columns[died])
+                for i, (who, share_of, dying) in direct.items():
+                    tied[i] = own(share_of, who)[dying].sum(0)
+                return total[which] - fraction[:, None] * tied[which]
+
             if begin is not None:
                 # Where nearly everything added was then taken away, rounding swamps what's left, so add up those at risk directly
-                added = np.concatenate([[0.0], r[risk[0][1]].cumsum()])[risk[0][2]]
-                for i in np.flatnonzero(~(total[:, 0] > 1e-6 * added)):
+                added, gone = (np.concatenate([[0.0], r[order].cumsum()])[upto] for _, order, upto in risk)
+                for i in np.flatnonzero(~(added - gone > 1e-6 * added)):
                     who = at_risk(times[i])
                     scale[i] = score[who].max() - top
-                    own = powers(w[who] * np.exp(score[who] - top - scale[i]), x[who])
-                    total[i], tied[i] = own.sum(0), own[np.isin(who, died[at == i])].sum(0)
-            s = total[which] - fraction[:, None] * tied[which]
-            mean = s[:, 1:p + 1] / s[:, :1]
-            log += float(w[died] @ (score[died] - top) - share @ (np.log(s[:, 0]) + scale[which]))
+                    direct[i] = who, w[who] * np.exp(score[who] - top - scale[i]), np.isin(who, died[at == i])
+            s0 = sums(r[:, None], lambda q, who: q[:, None])
+            mean = sums(weighted, lambda q, who: q[:, None] * x[who]) / s0
+            log += float(w[died] @ (score[died] - top) - share @ (np.log(s0[:, 0]) + scale[which]))
             u += w[died] @ x[died] - share @ mean
-            info += (share @ (s[:, p + 1:] / s[:, :1])).reshape(p, p) - (mean.T * share) @ mean
+            spread = np.zeros((p, p))
+            for j in range(p):  # one variable at a time, so memory grows with the number of variables and not its square
+                spread[j, j:] = share @ (sums(weighted[:, j:] * x[:, j:j + 1], lambda q, who, j=j: (q * x[who, j])[:, None] * x[who, j:]) / s0)
+            info += np.triu(spread) + np.triu(spread, 1).T - (mean.T * share) @ mean
         return log, u, info
 
     return _fit(names, np.zeros(p), f, None, confidence)

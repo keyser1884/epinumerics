@@ -322,3 +322,39 @@ def test_count_weights_must_be_above_zero(weight):
 def test_efron_needs_whole_weights():
     with pytest.raises(ValueError, match="whole numbers"):
         epi.cox([1, 2, 3], [1, 1, 0], [N("x", [1, 2, 1])], weights=[1, 1.5, 1], ties="efron")
+
+
+def test_large_tables():
+    r = epi.two_by_two(3000, 297_000, 5000, 329_000_000)
+    assert tuple(r.exact_odds_ratio) == pytest.approx(tuple(r.odds_ratio), rel=1e-3)
+    # The exact limits are the odds ratios at which the observed count or more, or fewer, has a 2.5% chance
+    from scipy.stats import nchypergeom_fisher as chance
+    a, b, c, d = 1010, 98_990, 900, 99_100
+    e = epi.two_by_two(a, b, c, d).exact_odds_ratio
+
+    def at(odds):
+        return chance(a + b + c + d, a + c, a + b, odds)
+
+    assert at(e.lower).sf(a - 1) == pytest.approx(0.025, rel=1e-5) and at(e.upper).cdf(a) == pytest.approx(0.025, rel=1e-5)
+
+
+def test_many_groups():
+    rng = np.random.default_rng(0)
+    group, x, y = rng.integers(0, 3000, 60_000), rng.random(60_000) < 0.5, rng.random(60_000) < 0.3
+    counts = epi.count_strata(x, y, group)
+    assert list(counts) == list(range(3000)) and sum(map(sum, counts.values())) == 60_000
+    assert counts[7] == epi.count_two_by_two(x[group == 7], y[group == 7])
+    r = epi.stratified(counts.values())
+    assert tuple(r.exact_odds_ratio) == pytest.approx(tuple(r.odds_ratio), rel=1e-3)
+
+
+def test_cox_takes_more_than_a_million_events():
+    big = epi.cox([1, 2, 3, 4], [1, 1, 1, 1], [N("x", [1, 3, 2, 1])], weights=[10**6] * 4)
+    small = epi.cox([1, 2, 3, 4], [1, 1, 1, 1], [N("x", [1, 3, 2, 1])])
+    assert value(big) == pytest.approx(value(small))
+
+
+def test_huge_matched_sets_are_refused_rather_than_left_running():
+    y = np.arange(100_000) % 2
+    with pytest.raises(epi.TooLargeError, match="categorical"):
+        epi.matched(y, [N("x", np.arange(100_000) % 7)], np.zeros(100_000, int))

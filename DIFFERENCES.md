@@ -18,6 +18,7 @@ Inputs and output are in `evidence/`. The 2x2 table faults came from running it 
 | Binomial, 1,500 of 3,000 | NaN | 0.00000002 (1,500 or more, expecting 45%) | Overflow |
 | Infinite odds ratio in a 2x2 table | -1 | Infinity | `INFINITY` is a Boolean, which converts to -1 |
 | Small expected count in a 2x2 table | Warning can be missed | Lowest of all four | Compares neighbouring cells, not the lowest so far |
+| 2x2 table 20,000, 80,000, 20,447, 79,553 | Fisher, mid-P and exact limits all 0 | Fisher p 0.013, limits 0.95 to 0.99 | Overflow, which the code notices and reports. Half this size was fine (`evidence/Load.cs`) |
 
 ## Found by reading the code, not yet run
 

@@ -115,6 +115,11 @@ def flags(v, name: str) -> np.ndarray:
 
 def labels(v, name: str) -> tuple[np.ndarray, list]:
     """Group names as positions in a list of the different names: sorted, or in their own order for ordered categories."""
+    if hasattr(v, "dtype"):
+        whole = np.asarray(v)
+        if whole.ndim == 1 and whole.dtype.kind in "iub" and not hasattr(v, "cat"):  # the same answer as below, but quicker
+            levels, code = np.unique(whole, return_inverse=True)
+            return code.astype(int), levels.tolist()
     items = list(_sequence(v, name))
     if any(isinstance(x, (list, tuple, set, dict, np.ndarray)) for x in items):
         raise ValueError(f"{name} must be a single list of names.")

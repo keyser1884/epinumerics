@@ -1,6 +1,6 @@
 # EpiNumerics
 
-A Python library of the statistical methods in Epi Info 7, the epidemiology package that CDC [stopped supporting](https://www.cdc.gov/epiinfo/index.html) in September 2025. It covers 2x2 and stratified tables, sample sizes, regression, survival analysis and complex surveys. There is also a small calculator page that runs in a browser.
+A Python library of the statistical methods in Epi Info 7, the epidemiology package that CDC [stopped supporting](https://www.cdc.gov/epiinfo/index.html) in September 2025. It covers 2x2 and stratified tables, sample sizes, regression, survival analysis and complex surveys. There is also a small [calculator page](https://epinumerics.netlify.app) that runs in a browser.
 
 It isn't a replacement for Epi Info as a whole. There are no forms, data entry, maps or charts.
 
@@ -109,7 +109,7 @@ The survival curves Epi Info draws from a Cox model haven't been carried over.
 
 ## Calculator page
 
-`web/` has ten of the calculators on one page. The calculations run in the browser using [Pyodide](https://pyodide.org), so the numbers entered aren't sent anywhere. `python web/build.py` builds the page in `web/dist` for any static host that lets you set headers. It needs the `build` package. The first visit downloads about 30 MB.
+[epinumerics.netlify.app](https://epinumerics.netlify.app) has ten of the calculators on one page. Its source is in `web/`. The calculations run in the browser using [Pyodide](https://pyodide.org), so the numbers entered aren't sent anywhere. `python web/build.py` builds the page in `web/dist` for any static host that lets you set headers. It needs the `build` package. The first visit downloads about 30 MB.
 
 ## Licence
 

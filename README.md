@@ -16,7 +16,7 @@ This is an independent project. It has no connection with CDC, and CDC hasn't re
 
 ## Installation
 
-It needs Python 3.10 or later, NumPy and SciPy.
+EpiNumerics is on [PyPI](https://pypi.org/project/epinumerics/). It needs Python 3.10 or later, NumPy and SciPy.
 
 ```
 pip install epinumerics

@@ -240,7 +240,7 @@ def stratified(tables) -> Stratified:
         risk_test = _homogeneity(np.log(a / n1 / (c / n0)), b / (a * n1) + d / (c * n0))
         x2, corrected = np.float64(dev * dev) / var, np.float64(max(0.0, dev - 0.5) ** 2) / var
     return Stratified(log_limits(float(odds), odds_se), log_limits(float(risk), risk_se), exact, chi_square_result(x2), chi_square_result(corrected),
-                      odds_test, risk_test, _breslow_day_tarone(t, exact.value))
+                      odds_test, risk_test, _breslow_day_tarone(t, float(odds)))
 
 
 def _homogeneity(logs: np.ndarray, variances: np.ndarray) -> TestResult:
@@ -250,7 +250,7 @@ def _homogeneity(logs: np.ndarray, variances: np.ndarray) -> TestResult:
 
 
 def _breslow_day_tarone(tables, odds: float) -> TestResult:
-    """Epi Info evaluates this at the conditional maximum likelihood odds ratio."""
+    """odds is the Mantel-Haenszel odds ratio, which Tarone's correction is for."""
     x2 = dev = total = 0.0
     says = 0  # tables whose margins leave only one possible answer say nothing about whether the odds ratios agree
     for a, b, c, d in tables:

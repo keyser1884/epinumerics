@@ -14,5 +14,5 @@ from .surveys import (
 )
 from .tables import ChiSquare, MatchedPairs, Stratified, Trend, TwoByTwo, chi_square, cochran_q, cross_tabulate, fisher_exact, matched_pairs, stratified, trend, two_by_two
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = [name for name in dir() if not name.startswith("_") and name not in ("annotations", "epi_week_module", "means", "rates", "records", "regression", "survival", "surveys", "tables")]

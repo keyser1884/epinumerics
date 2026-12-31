@@ -358,3 +358,8 @@ def test_huge_matched_sets_are_refused_rather_than_left_running():
     y = np.arange(100_000) % 2
     with pytest.raises(epi.TooLargeError, match="categorical"):
         epi.matched(y, [N("x", np.arange(100_000) % 7)], np.zeros(100_000, int))
+
+
+def test_breslow_day_tarone_against_epi_info():
+    """Epi Info 7.2.7.0 gave 4.2047, and statsmodels 4.20468, for CDC's E. coli example by sex. 0.1.0 gave 4.2054."""
+    assert round(epi.stratified([(57, 30, 15, 24), (46, 34, 19, 13)]).breslow_day_tarone.statistic, 5) == 4.20468

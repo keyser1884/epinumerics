@@ -72,12 +72,13 @@ def strat(T):
     else: hr = [None, df, None]
     # Groups whose margins leave only one possible table say nothing about whether the odds ratios agree
     says = sum(max(0, a + b - b - d) < min(a + b, a + c) for a, b, c, d in T)
-    if 0 < mle < math.inf and says > 1:
+    common = mh[0]  # Tarone's correction is for the Mantel-Haenszel odds ratio
+    if common is not None and 0 < common < math.inf and says > 1:
         bd = s1 = s2 = 0
         for a, b, c, d in T:
             n1, m1, m0 = a + b, a + c, b + d; l, h = max(0, n1 - m0), min(n1, m1)
             if l == h: continue
-            e = optimize.brentq(lambda e: e * (m0 - n1 + e) - mle * (m1 - e) * (n1 - e), l, h, xtol=1e-13, rtol=1e-14); u = 1 / (1/e + 1/(m1-e) + 1/(n1-e) + 1/(m0-n1+e))
+            e = optimize.brentq(lambda e: e * (m0 - n1 + e) - common * (m1 - e) * (n1 - e), l, h, xtol=1e-13, rtol=1e-14); u = 1 / (1/e + 1/(m1-e) + 1/(n1-e) + 1/(m0-n1+e))
             bd += (a - e)**2 / u; s1 += a - e; s2 += u
         bt = test(max(0, bd - s1**2 / s2), says - 1)
     else: bt = [None, max(0, says - 1), None]

@@ -19,7 +19,8 @@ pandas = ["pandas>=1.5"]
 test = ["pytest>=8", "pandas>=1.5"]
 
 [project.urls]
-Calculators = "https://epinumerics.netlify.app"
+Homepage = "https://epinumerics.netlify.app"
+Guide = "https://epinumerics.netlify.app/guide/"
 Source = "https://github.com/keyser1884/epinumerics"
 "Differences from Epi Info" = "https://github.com/keyser1884/epinumerics/blob/main/DIFFERENCES.md"
 

@@ -1,5 +1,7 @@
+import html
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -109,3 +111,20 @@ def test_fabric_notebook_runs():
         if c["cell_type"] == "code" and not code.startswith("%"):
             exec(code, space)
     assert len(shown) >= 5 and all(isinstance(x, pd.DataFrame) and len(x) for x in shown)
+
+
+def test_guide():
+    """Runs the guide's Python in order and checks every answer it shows, to the digits it shows."""
+    page = (ROOT / "web" / "guide.html").read_text(encoding="utf-8")
+    names, checked = {}, 0
+    for block in re.findall(r"<pre data-run><code>(.*?)</code></pre>", page, re.S):
+        code = html.unescape(block)
+        exec(code, names)
+        for expression, shown in re.findall(r"^(\S.*?) +# ([\d(].*)$", code, re.M):
+            value = eval(expression, names)
+            if shown.startswith("("):
+                assert value == eval(shown), expression
+            else:
+                assert f"{value:.{len(shown.partition('.')[2])}f}" == shown, expression
+            checked += 1
+    assert checked == 14

@@ -1,0 +1,30 @@
+$head
+<body>
+$top
+<div class="wrap layout" id="app">
+  <nav aria-label="Calculators"><div id="menu">$menu</div><label id="picker"><span>Calculator</span><select id="pick">$options</select></label></nav>
+  <main>
+    <h1 id="name">$name</h1>
+    <p id="help">$help</p>
+    <p id="statcalc"$hide>$statcalc</p>
+    <p id="loading">If the calculator doesn’t appear, update your browser or try another one.</p>
+    <p id="example" hidden>These are example numbers. Replace them with your own.</p>
+    <form id="form"><div id="inputs"></div></form>
+    <p id="message" role="status"></p>
+    <p id="status" class="unseen" role="status"></p>
+    <div id="results"></div>
+    <section id="code" hidden>
+      <h2>The same in Python</h2>
+      <pre><code id="python"></code></pre>
+      <button type="button" id="copy">Copy</button>
+    </section>
+    <footer>
+      <p>These run in your browser, and the numbers you type aren’t sent anywhere. They’re checked against answers worked out separately from Epi Info, and some results differ from Epi Info’s <a href="https://github.com/keyser1884/epinumerics/blob/main/DIFFERENCES.md">where its published code is wrong</a>. The 95% limits for odds and risk ratios use Epi Info’s rounded 1.96.</p>
+      <p><span id="version"></span>It will stay below version 1.0.0 until epidemiologists have independently verified it.</p>
+      $legal
+    </footer>
+  </main>
+</div>
+<script type="module" src="/page.js"></script>
+</body>
+</html>

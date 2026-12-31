@@ -1,0 +1,81 @@
+$head
+<body>
+$top
+<main class="wrap page">
+  <h1>Using the Python library</h1>
+  <p>This works through a made-up outbreak. A hundred people went to a dinner, forty of them fell ill, and the chicken is under suspicion. You need Python 3.10 or later and a little familiarity with it.</p>
+
+  <h2>1. Install it</h2>
+  <pre><code>pip install epinumerics pandas</code></pre>
+  <p>pandas is for working with tables of data. The library can manage without it, but this walkthrough can’t.</p>
+
+  <h2>2. Start with four counts</h2>
+  <pre data-run><code>import epinumerics as epi
+
+r = epi.two_by_two(30, 20, 10, 40)
+r.risk_ratio.value    # 3.0
+r.risk_ratio.lower    # 1.65
+r.risk_ratio.upper    # 5.46
+r.fisher_two_tail     # 0.00008</code></pre>
+  <p>The counts always go in the same order: exposed and ill, exposed and well, unexposed and ill, unexposed and well. Here, 30 of the 50 people who ate the chicken fell ill, and 10 of the 50 who didn’t.</p>
+  <p>Those who ate it were three times as likely to be ill. The 95% limits are 1.65 and 5.46, and the p-value is small enough that chance is an unlikely explanation. The results here are rounded. Python shows more digits.</p>
+  <p>To see everything it worked out, as a table:</p>
+  <pre data-run><code>epi.to_frame(r)</code></pre>
+  <p>In a case-control study, use <code>r.odds_ratio</code> or <code>r.exact_odds_ratio</code>. The risk ratio doesn’t apply.</p>
+
+  <h2>3. Use a list of people</h2>
+  <p>Real data usually has one row for each person. This makes a list for the same dinner, with each person’s age group:</p>
+  <pre data-run><code>import pandas as pd
+
+# ate chicken, ill, age group, number of people
+rows = [(1, 1, "child", 20), (1, 0, "child", 10),
+        (0, 1, "child", 6),  (0, 0, "child", 14),
+        (1, 1, "adult", 10), (1, 0, "adult", 10),
+        (0, 1, "adult", 4),  (0, 0, "adult", 26)]
+people = pd.DataFrame([row[:3] for row in rows for _ in range(row[3])],
+                      columns=["ate_chicken", "ill", "group"])
+
+counts = epi.count_two_by_two(people["ate_chicken"], people["ill"])
+counts    # (30, 20, 10, 40)
+epi.two_by_two(*counts).risk_ratio.value    # 3.0</code></pre>
+  <p>For your own data, read a file with <code>people = pd.read_csv("yourfile.csv")</code>. Missing values aren’t accepted, so remove those rows first:</p>
+  <pre data-run><code>people = people.dropna(subset=["ate_chicken", "ill", "group"])</code></pre>
+
+  <h2>4. Check whether something else explains it</h2>
+  <p>More of the children ate the chicken, and more of them fell ill. Perhaps it’s about age. This makes a 2x2 table for each age group and combines them:</p>
+  <pre data-run><code>groups = epi.count_strata(people["ate_chicken"], people["ill"],
+                          people["group"])
+s = epi.stratified(list(groups.values()))
+s.risk_ratio.value    # 2.69
+s.risk_ratio.lower    # 1.51
+s.risk_ratio.upper    # 4.81
+s.breslow_day_tarone.p_value    # 0.72</code></pre>
+  <p>Allowing for age brings the ratio down from 3.0 to 2.7. Age explains a little of it, but not most. The last line tests whether the odds ratio differs between adults and children. At 0.72 there’s no clear sign that it does, though this test often misses real differences in small groups.</p>
+
+  <h2>5. Allow for several things at once</h2>
+  <p>Logistic regression does the same job when there are more things to allow for:</p>
+  <pre data-run><code>model = epi.logistic(people["ill"], [
+    epi.numeric("chicken", people["ate_chicken"]),
+    epi.categorical("group", people["group"]),
+])
+model.ratios["chicken"].value    # 5.42
+model.ratios["chicken"].lower    # 2.18
+model.ratios["chicken"].upper    # 13.47</code></pre>
+  <p>This is an odds ratio, so don’t compare it with the 2.7 above. When an illness is common, as it is here, odds ratios are further from 1 than risk ratios.</p>
+
+  <h2>6. Plan a survey</h2>
+  <p>How many people to ask in a town of 50,000, for a margin of error of 5 percentage points:</p>
+  <pre data-run><code>epi.sample_size.population_survey(50000, 0.5, 0.05)    # 381</code></pre>
+  <p>Percentages are written as proportions, so 50% is 0.5. If you don’t know what percentage to expect, 50% gives the largest answer.</p>
+
+  <h2>Finding the rest</h2>
+  <ul>
+    <li>Each <a href="/#calculators">calculator</a> shows the Python that gives the same result, which is a quick way to find a function.</li>
+    <li>The <a href="https://github.com/keyser1884/epinumerics#contents">README</a> lists everything, including survival analysis and complex surveys, and has a few <a href="https://github.com/keyser1884/epinumerics#things-to-know">things to know</a> before you use them.</li>
+    <li><code>help(epi.two_by_two)</code> explains a function without leaving Python.</li>
+    <li>There’s an <a href="https://github.com/keyser1884/epinumerics/blob/main/examples/fabric_notebook.ipynb">example notebook</a> for Microsoft Fabric. It hasn’t been run there yet.</li>
+  </ul>
+$foot
+</main>
+</body>
+</html>

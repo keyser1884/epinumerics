@@ -1,0 +1,26 @@
+$head
+<body>
+$top
+<main class="wrap page">
+  <h1>Epi Info’s statistics, still available</h1>
+  <p>Epi Info is CDC’s free software for investigating outbreaks. CDC stopped supporting it in September 2025, but its source code is public. EpiNumerics keeps the statistical methods going, as calculators in your browser and as a Python library.</p>
+
+  <h2 id="calculators">Calculators</h2>
+  <p>There’s nothing to install, and the numbers you type aren’t sent anywhere. The first visit downloads about 30 MB. If you used StatCalc, most of these will be familiar.</p>
+  <div class="groups">$list</div>
+
+  <h2>Python library</h2>
+  <p>For larger data, or work you want to repeat. It also covers regression, survival analysis and complex surveys, which the calculators don’t.</p>
+  <pre><code>pip install epinumerics</code></pre>
+  <p>The <a href="/guide/">walkthrough</a> goes through a small made-up outbreak from start to finish. The library is also on <a href="https://github.com/keyser1884/epinumerics">GitHub</a> and <a href="https://pypi.org/project/epinumerics/">PyPI</a>.</p>
+
+  <h2>Differences from Epi Info</h2>
+  <p>Some answers differ from Epi Info’s, mostly because of bugs in its published code. They’re <a href="https://github.com/keyser1884/epinumerics/blob/main/DIFFERENCES.md">all listed</a>, with the reason for each. Epi Info’s forms, data entry, maps and charts aren’t included.</p>
+
+  <h2>Status</h2>
+  <p>The methods are Epi Info’s, which were developed by epidemiologists at CDC. AI tools were used in converting them to Python and in testing. The library has been thoroughly tested, against more than 8,000 answers worked out separately and CDC’s own published test results.</p>
+  <p>It will stay below version 1.0.0 until epidemiologists have independently verified it. If you can help with that, or you find a mistake, please <a href="https://github.com/keyser1884/epinumerics/issues">open an issue on GitHub</a>.</p>
+$foot
+</main>
+</body>
+</html>

@@ -42,26 +42,57 @@ def fetch(name: str, sha256: str) -> Path:
     return path
 
 
+HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>$title</title>
+<meta name="description" content="$description" />
+<link rel="canonical" href="$url" />
+<meta property="og:title" content="$title" />
+<meta property="og:description" content="$description" />
+<meta property="og:url" content="$url" />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#0b3b3a" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="/style.css" />
+</head>"""
+TOP = """<header><div class="wrap">
+  <a class="brand" href="/">EpiNumerics</a>
+  <nav aria-label="Site"><a href="/#calculators">Calculators</a><a href="/guide/">Python guide</a><a href="https://github.com/keyser1884/epinumerics">GitHub</a></nav>
+</div></header>"""
+LEGAL = """<p>Based on Epi Info’s source code, under the <a href="/LICENSE.txt">Apache 2.0 licence</a>. It isn’t connected to CDC, and CDC hasn’t reviewed it. It also includes <a href="/THIRD-PARTY.txt">other people’s software</a>.</p>"""
+
+
+def write(template, path, title, description, **parts):
+    """Text that isn't already HTML is escaped here or by the caller."""
+    text = {k: html.escape(v) for k, v in dict(title=f"{title} | EpiNumerics", description=description, url=f"{SITE}/{path}").items()}
+    parts = dict(head=Template(HEAD).substitute(text), top=TOP, legal=LEGAL, foot=f"  <footer>{LEGAL}</footer>", **parts)
+    (dist / path).mkdir(exist_ok=True)
+    (dist / path / "index.html").write_text(Template((web / template).read_text(encoding="utf-8")).substitute(parts), encoding="utf-8", newline="\n")
+    return f"<url><loc>{SITE}/{path}</loc></url>"
+
+
 def pages():
-    """A page for each calculator, so each can be linked to and found by a search engine. page.js takes over from there."""
+    """The front page, the guide and a page for each calculator, so each can be linked to and found by a search engine."""
     calculators = json.loads((web / "calculators.json").read_text(encoding="utf-8"))
-    template = Template((web / "index.html").read_text(encoding="utf-8"))
-    home = dict(calculators[0], id="", title="Epi Info and StatCalc calculators in a browser",
-                description="The statistical calculators from Epi Info and StatCalc: 2x2 tables, Mantel-Haenszel, chi-square for trend, matched pairs and sample size. Free, with nothing to install.")
-    for page in [home, *calculators]:
-        menu = options = ""
-        for group in dict.fromkeys(c["group"] for c in calculators):
-            mine = [c for c in calculators if c["group"] == group]
-            menu += f"<h2>{group}</h2><ul>" + "".join(f'<li><a href="/{c["id"]}/">{c["name"]}</a></li>' for c in mine) + "</ul>"
-            options += f'<optgroup label="{group}">' + "".join(f'<option value="{c["id"]}">{c["name"]}</option>' for c in mine) + "</optgroup>"
-        statcalc = page.get("statcalc")
-        text = dict(title=f"{page['title']} | EpiNumerics", description=page["description"], name=page["name"], help=page["help"],
-                    url=f"{SITE}/{page['id'] and page['id'] + '/'}", statcalc=f"In StatCalc: {statcalc}." if statcalc else "")
-        folder = dist / page["id"]
-        folder.mkdir(exist_ok=True)
-        (folder / "index.html").write_text(template.substitute({k: html.escape(v) for k, v in text.items()}, menu=menu, options=options, hide="" if statcalc else " hidden"), encoding="utf-8", newline="\n")
-    urls = "".join(f"<url><loc>{SITE}/{c['id']}/</loc></url>" for c in calculators)
-    (dist / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{SITE}/</loc></url>{urls}</urlset>\n', encoding="utf-8")
+    menu = options = front = ""
+    for group in dict.fromkeys(c["group"] for c in calculators):
+        mine = [c for c in calculators if c["group"] == group]
+        links = "<ul>" + "".join(f'<li><a href="/{c["id"]}/">{c["name"]}</a></li>' for c in mine) + "</ul>"
+        menu += f"<h2>{group}</h2>{links}"
+        front += f"<section><h3>{group}</h3>{links}</section>"
+        options += f'<optgroup label="{group}">' + "".join(f'<option value="{c["id"]}">{c["name"]}</option>' for c in mine) + "</optgroup>"
+    urls = [write("home.html", "", "Epi Info and StatCalc calculators, and a Python library",
+                  "The statistical methods from CDC’s Epi Info and StatCalc, as free calculators in your browser and an open-source Python library.", list=front),
+            write("guide.html", "guide/", "Using the Python library: a worked outbreak example",
+                  "A step-by-step outbreak analysis in Python: a 2x2 table, a line list, stratified analysis, logistic regression and sample size.")]
+    for c in calculators:
+        statcalc = c.get("statcalc")
+        urls.append(write("calculator.html", f"{c['id']}/", c["title"], c["description"], name=html.escape(c["name"]), help=html.escape(c["help"]), menu=menu, options=options,
+                          statcalc=f"In StatCalc: {html.escape(statcalc)}." if statcalc else "", hide="" if statcalc else " hidden"))
+    (dist / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{"".join(urls)}</urlset>\n', encoding="utf-8")
     (dist / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n")
 
 

@@ -26,7 +26,6 @@ const show = {
 }
 const cell = (x, kind) => (x === null ? [] : x === 'undefined' ? ['Undefined'] : x === 'infinite' ? ['Infinite'] : show[kind](x))
 
-const home = 'Epi Info and StatCalc calculators in a browser | EpiNumerics'
 let current, state, timer, slow, asked = 0, ready = false, failed = false, waiting = 'Getting the calculators ready. The first visit downloads about 30 MB. You can enter your numbers while you wait.'
 const saved = {}
 const worker = new Worker('/worker.js', { type: 'module' })
@@ -51,7 +50,7 @@ function results(r) {
   for (const t of r.tables) {
     const head = make('tr', {}, make('td'), ...t.columns.map(([name]) => make('th', { scope: 'col', textContent: name })))
     const rows = t.rows.map(([name, ...cells]) => make('tr', {}, make('th', { scope: 'row', textContent: name }), ...cells.map((x, i) => make('td', {}, ...cell(x, t.columns[i][1])))))
-    $('results').append(make('section', {}, make('h3', { textContent: t.title }), ...(t.about ? [make('p', { textContent: t.about })] : []), make('div', { className: 'scroll' }, make('table', { className: 'out' }, make('thead', {}, head), make('tbody', {}, ...rows)))))
+    $('results').append(make('section', {}, make('h2', { textContent: t.title }), ...(t.about ? [make('p', { textContent: t.about })] : []), make('div', { className: 'scroll' }, make('table', { className: 'out' }, make('thead', {}, head), make('tbody', {}, ...rows)))))
   }
   $('python').textContent = r.code
   $('copy').textContent = 'Copy'
@@ -159,15 +158,14 @@ function draw() {
 }
 
 function open() {
-  const here = calculators.find((c) => location.pathname.startsWith(`/${c.id}`))
-  current = here ?? calculators[0]
-  document.title = here ? `${here.title} | EpiNumerics` : home
+  current = calculators.find((c) => location.pathname.startsWith(`/${c.id}`))
+  document.title = `${current.title} | EpiNumerics`
   $('name').textContent = current.name
   $('help').textContent = current.help
   $('statcalc').textContent = `In StatCalc: ${current.statcalc}.`
   $('statcalc').hidden = !current.statcalc
   $('pick').value = current.id
-  document.querySelectorAll('nav a').forEach((a) => (a.pathname === `/${current.id}/` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  document.querySelectorAll('#menu a').forEach((a) => (a.pathname === `/${current.id}/` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   // What was typed is kept while moving between calculators
   state = saved[current.id] ??= { example: true, rows: [], columns: [], ...(current.grid ? { grid: structuredClone(current.grid.values) } : { fields: current.fields.map((f) => f.value) }) }
   $('example').hidden = !state.example
@@ -192,6 +190,4 @@ $('copy').addEventListener('click', async () => {
 })
 addEventListener('popstate', () => { clearTimeout(timer); open() })
 $('loading').remove()
-// Addresses used to look like /#two-by-two
-if (calculators.some((c) => `#${c.id}` === location.hash)) history.replaceState(null, '', `/${location.hash.slice(1)}/`)
 open()
